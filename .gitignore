@@ -1,0 +1,51 @@
+# Runtime caches & user data (kept local, never pushed to GitHub)
+.desktop_webview2/
+renders/
+uploads/
+presets/
+chat/
+briefs/
+
+# Personal / non-demo blueprints (keep only official demo blueprint)
+blueprints/*
+!blueprints/demo_neon_heartbeat_director.json
+
+# Optional large AI vocal-separation & CTC alignment models (~500 MB)
+# Users download or build these locally into models/ (see README.md & scripts/download-models.ps1)
+models/
+
+# Compiled desktop binaries & auto-generated bridge code
+YinsangcLyricsStudio.exe
+desktop/GeneratedBridgeServer.cs
+desktop/bin/
+desktop/obj/
+desktop/publish/
+
+# Compiled vocal aligner build artifacts
+aligner-src/bin/
+aligner-src/obj/
+
+# Safety net: never accidentally commit copyrighted media, models, or release archives
+*.mp3
+*.flac
+*.wav
+*.m4a
+*.ogg
+*.mp4
+*.mov
+*.webm
+*.onnx
+*.zip
+*.tar.bz2
+*.7z
+
+# Node & OS / IDE junk
+node_modules/
+.DS_Store
+Thumbs.db
+desktop.ini
+.vs/
+.vscode/
+*.user
+*.suo
+*.log

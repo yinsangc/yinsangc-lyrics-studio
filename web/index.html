@@ -1,0 +1,1634 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yinsangc Lyrics Studio · 剪映 12.0.0 动态歌词排版插件</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Hidden media elements for real-time audio/video preview -->
+  <video id="bgVideoEl" playsinline muted style="display:none"></video>
+  <audio id="bgAudioEl" style="display:none"></audio>
+
+  <!-- Hidden file inputs -->
+  <input id="lrcFileInput" type="file" accept=".lrc,.srt,.txt,.mp3,.wav,.m4a,.flac,.ogg,.aac,.mp4,.mov,.webm,.ttf,.otf,.woff2" multiple style="display:none">
+  <input id="audioFileInput" type="file" accept="audio/*,video/*" style="display:none">
+  <input id="videoFileInput" type="file" accept="video/*" style="display:none">
+  <input id="fontFileInput" type="file" accept=".ttf,.otf,.woff2,.woff" style="display:none">
+  <datalist id="systemFontsDatalist"></datalist>
+
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">YL</div>
+      <div>
+        <div class="brand-title">Yinsangc Lyrics Studio</div>
+        <div class="brand-sub">79 版式 · 41 动效 · 剪映 12.0.0</div>
+      </div>
+    </div>
+
+    <div class="ratio-group" id="ratioGroup">
+      <button class="ratio-btn active" data-w="1920" data-h="1080">16:9 横屏</button>
+      <button class="ratio-btn" data-w="1080" data-h="1920">9:16 竖屏</button>
+      <button class="ratio-btn" data-w="1920" data-h="804" title="电影宽银幕 2.39:1 (1920×804 · Anamorphic Scope 电影感)">2.39:1 电影</button>
+      <button class="ratio-btn" data-w="1080" data-h="1080">1:1 方形</button>
+      <button class="ratio-btn" data-w="1440" data-h="1080">4:3 复古</button>
+    </div>
+
+    <div class="topbar-right">
+      <div class="bridge-badge" id="bridgeBadge" title="使用「启动剪映歌词排版插件.bat」启动即可直连本机剪映草稿目录">
+        <span class="bridge-dot"></span>
+        <span id="bridgeLabel">检测中…</span>
+      </div>
+      <button class="btn btn-sm" id="btnOpenHistory" title="查看本次编辑轨迹（支持 Ctrl+Z/Ctrl+Y 撤销重做）与永久历史项目记录">🕒 历史</button>
+      <button class="btn btn-sm" id="btnOpenBlueprints" title="管理排版蓝图、自定义组件、历史记录与本地渲染素材缓存">📚 蓝图库</button>
+      <button class="btn btn-sm" id="btnToggleFloat" title="在完整工作台与精简伴侣侧栏之间一键切换（不强制置顶）">🪟 侧栏</button>
+      <button class="btn btn-sm" id="btnOpenHelp" title="查看操作说明与快捷键清单 (F1 或 ?)">❓</button>
+      <button class="btn btn-ai" id="btnOpenAI">💬 AI / 剪映</button>
+      <button class="btn btn-free" id="btnOpenAssetExport" title="直接导出独立动态歌词视频素材（逐句/已改/单句/整曲），自己拖进剪映人工调时间轴，0积分">📦 导出素材</button>
+      <button class="btn btn-primary" id="btnOpenExport">🚀 导出草稿</button>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Workspace -->
+  <main class="workspace">
+    <!-- Left Column: Inputs & Global Choreography Settings -->
+    <aside class="panel panel-left">
+      <div class="panel-scroll">
+        <!-- 1. Media & LRC Import -->
+        <section class="card">
+          <div class="card-title" style="gap:6px">
+            <span style="white-space:nowrap">1. 媒体与歌词</span>
+            <div style="display:flex;align-items:center;gap:5px;min-width:0">
+              <span class="tag" id="lrcStatTag" style="white-space:nowrap">未载入</span>
+              <button class="btn-xs" id="btnLoadDemo" title="载入内置双语示例歌词">示例</button>
+            </div>
+          </div>
+          <div class="dropzone" id="lrcDropzone">
+            <div class="dropzone-main">🎵 拖入你的音乐与 .lrc 歌词文件，或点击选择</div>
+            <div class="dropzone-sub">严格使用你提供的原曲与歌词时间轴（支持 .mp3/.flac/.wav/.m4a/.lrc/.srt/.mp4/.ttf）</div>
+          </div>
+          <div class="file-pill" id="lrcFilePill" style="display:none">
+            <span class="fname" id="lrcFileName"></span>
+            <button class="btn btn-sm btn-ghost" id="btnReloadLrc">更换</button>
+          </div>
+
+          <div class="media-row">
+            <button class="btn btn-sm" id="btnPickAudio">🎵 载入音乐识别</button>
+            <button class="btn btn-sm" id="btnPickVideo">🎞️ 载入背景视频</button>
+          </div>
+          <div class="file-pill" id="audioPill" style="display:none">
+            <span class="fname" id="audioName"></span>
+            <button class="btn btn-sm btn-ghost" id="btnClearAudio">✕</button>
+          </div>
+          <div class="file-pill" id="videoPill" style="display:none">
+            <span class="fname" id="videoName"></span>
+            <button class="btn btn-sm btn-ghost" id="btnClearVideo">✕</button>
+          </div>
+
+          <div class="ai-align-row">
+            <button class="btn btn-sm btn-ai-align" id="btnLocalAiAlign" title="离线调用本机 GPU 人声分离 + SenseVoice CTC 神经网络，将你当前歌词精准逐词对齐到原曲歌声（100% 离线，保留你的本地歌词与每句起始时间）">🧠 本地 AI 逐词精对</button>
+            <button class="btn btn-sm btn-word-search" id="btnWordLyricsSearch" title="可选：按歌名联网搜现成逐字歌词 (YRC)，手动挑选，绝不自动覆盖你的本地歌词">🔎 搜逐字词</button>
+          </div>
+
+          <div class="ai-align-progress" id="aiAlignProgressBox" style="display:none">
+            <div class="ai-align-prog-head">
+              <span class="ai-align-stage" id="aiAlignStageText">🚀 准备离线神经网络模型...</span>
+              <span class="ai-align-pct" id="aiAlignPctText">0%</span>
+              <button class="btn-xs" id="btnCancelAiAlign" title="取消当前本地 AI 对齐任务">✕</button>
+            </div>
+            <div class="ai-align-track">
+              <div class="ai-align-fill" id="aiAlignBarFill" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div class="word-search-box" id="wordLyricsBox" style="display:none">
+            <div class="word-search-bar">
+              <input type="text" id="inpWordLyricsQuery" placeholder="输入歌名 / 歌手搜逐字歌词..." />
+              <button class="btn-xs btn-accent-xs" id="btnRunWordSearch">搜索</button>
+              <button class="btn-xs" id="btnCloseWordSearch" title="收起搜索">✕</button>
+            </div>
+            <div class="word-search-hint">仅作可选补充：点击「选用」才会替换当前歌词（支持 Ctrl+Z 撤销）</div>
+            <div class="word-search-list" id="wordLyricsList"></div>
+          </div>
+        </section>
+
+        <!-- 2. Style Presets, Song-Aware Smart Shuffle & Antigravity Co-Design -->
+        <section class="card">
+          <div class="card-title" style="gap:6px">
+            <span style="white-space:nowrap">2. 风格与随机</span>
+            <div style="display:flex;align-items:center;gap:4px;min-width:0">
+              <button class="btn-xs" id="btnUndoQuick" style="display:none" title="撤销上一步风格/随机/AI修改">↩️</button>
+              <span class="tag" id="songMoodTag" style="white-space:nowrap">79 版式 · 41 动效</span>
+            </div>
+          </div>
+          <div class="shuffle-grid-2x2">
+            <button class="btn btn-sm btn-shuffle" id="btnShuffleLayout" title="按当前歌曲曲风与节奏重新洗牌版式和动效（保留你选好的字体和配色）">🎲 适配换排版</button>
+            <button class="btn btn-sm btn-ai" id="btnShuffleStyle" title="按当前歌曲气质整套随机搭配：字体组合 + 配色 + 运镜 + 版式动效">🎨 适配抽一套</button>
+            <button class="btn btn-sm btn-ag" id="btnAgSongCurate" title="调用反重力 (Antigravity) 通过实时 MCP 读取本曲节奏与 328 款本机字体，精准搭配一套完整方案并直接推送到画布">⚡ 反重力搭配一套</button>
+            <button class="btn btn-sm btn-ag-orig" id="btnAgSongOriginal" title="调用反重力 (Antigravity) 深度识别歌曲氛围、Drop 爆点与歌词意境，原创设计专属图形视觉与动效系统并实时推送到画布">🧠 反重力识别设计</button>
+          </div>
+          <div class="ai-tempo-strip" id="bpmZoneBox" title="默认由 AI 综合歌词停留时长、词速、曲风与音频动态自动决定最合适的视觉速度">
+            <span class="ai-tempo-badge" id="bpmZoneDesc">✨ AI 定速 · 自动评估中</span>
+            <select id="selRhythmZone" class="ai-tempo-select" title="默认由 AI 自主决定最佳视觉速度；如需手动强制可切换">
+              <option value="auto">🤖 AI 自定</option>
+              <option value="slow_ballad">🌙 70-85 慢板</option>
+              <option value="mid_groove">🎷 90-105 律动</option>
+              <option value="dance_pop">⚡ 120-128 舞曲</option>
+              <option value="fast_kinetic">🔥 140-175 极速</option>
+            </select>
+          </div>
+          <div class="preset-row" id="presetRow">
+            <span class="preset-chip active" data-preset="balanced">平衡电影</span>
+            <span class="preset-chip" data-preset="letterbox" title="热门旅拍电影黑边叙事：融合下方黑边字幕与画内角落批注、日系竖排、跨黑边破框、上下黑边呼应（10种旅拍动效，可跳可静）">🎞️ 黑边叙事</span>
+            <span class="preset-chip" data-preset="sport">🏃 运动动感</span>
+            <span class="preset-chip" data-preset="narrative">🎬 电影叙事</span>
+            <span class="preset-chip" data-preset="calm">☁️ 平缓治愈</span>
+            <span class="preset-chip" data-preset="minimal">极简高级</span>
+            <span class="preset-chip" data-preset="hype">动感卡点</span>
+            <span class="preset-chip" data-preset="chaos">狂野潮流</span>
+          </div>
+
+          <div class="field">
+            <label><span>词句排版模式</span></label>
+            <select id="selLayout"></select>
+          </div>
+          <div class="field">
+            <label><span>入场 / 出场转场</span></label>
+            <select id="selTransition"></select>
+          </div>
+          <div class="field">
+            <label><span>虚拟摄像机运镜</span></label>
+            <select id="selCamera">
+              <option value="auto">自动（按段落切换）</option>
+              <option value="sport">🏃 运动冲刺运镜 (Sport)</option>
+              <option value="breathe">☁️ 平缓呼吸推镜 (Breathe)</option>
+              <option value="follow">逐词跟随 (Follow)</option>
+              <option value="tiktok">卡点剪辑运镜 (TikTok)</option>
+              <option value="subtle">轻柔微动 (Subtle)</option>
+              <option value="off">关闭运镜（静态构图）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label><span>字体风格组合（8 套预设）</span></label>
+            <select id="selFontPack">
+              <option value="editorial">杂志现代混排（推荐）</option>
+              <option value="sport">🏃 运动竞技硬朗（Nike/Strava）</option>
+              <option value="narrative">🎬 叙事胶片人文（电影字幕）</option>
+              <option value="cinema">电影文艺衬线</option>
+              <option value="bold">说唱街头强冲击</option>
+              <option value="guofeng">国风宋楷雅致</option>
+              <option value="cyber">赛博冷感机械</option>
+              <option value="minimal">极简无衬线高级</option>
+            </select>
+          </div>
+          <div class="field">
+            <label><span>画面装饰图形 / 外框</span></label>
+            <select id="selVisualMotif" title="默认无边框最适合叠在剪映视频上；加载旧蓝图时切回「无边框」可一键去掉外框和角标">
+              <option value="none" selected>✨ 无边框 · 纯净歌词（推荐）</option>
+              <option value="star_dust">✦ 星尘微光粒子</option>
+              <option value="ink_brush">🖌️ 国风水墨晕染</option>
+              <option value="vinyl_pulse">💿 唱片律动波纹</option>
+              <option value="lyric_echo">🪞 底层歌词残影</option>
+              <option value="hud_telemetry">📊 底部音律频谱</option>
+              <option value="cinema_bars">🎬 电影上下黑边</option>
+              <option value="neon_horizon">🌆 霓虹地平线网格</option>
+              <option value="editorial_grid">📐 杂志四角外框</option>
+            </select>
+          </div>
+          <label class="toggle" style="margin-top:6px" title="控制版式自带的场景/胶片时间码角标（如 35MM · SCENE 02 · 02:20.8、TRACK、FRAME、NO.01 等）是否显示；默认关闭，开启后可在画布自由拖拽/缩放/双击改字">
+            <span>🏷️ 显示场景/时间码角标 (35MM等)</span>
+            <input type="checkbox" id="chkShowMetaLabels">
+          </label>
+        </section>
+
+        <!-- 3. Visual Tuning (Compact 2-Col Grid) -->
+        <section class="card">
+          <div class="card-title"><span>3. 配色与质感调试</span></div>
+          <div class="color-row field">
+            <div class="color-box">
+              <input type="color" id="colAccent" value="#ff4d6d">
+              <span id="colAccentHex">#ff4d6d 强调</span>
+            </div>
+            <div class="color-box">
+              <input type="color" id="colText" value="#f4f1ea">
+              <span id="colTextHex">#f4f1ea 主字</span>
+            </div>
+          </div>
+          <label class="toggle cover-auto-toggle" title="载入音乐文件时自动提取内置专辑封面主色作为歌词强调色与主字色">
+            <span>🎨 载入音乐自动拾取封面主色</span>
+            <input type="checkbox" id="chkAutoCoverColor" checked>
+          </label>
+          <div class="cover-palette-bar" id="coverPaletteBar" style="display:none">
+            <img id="coverThumbImg" class="cover-thumb" alt="专辑封面">
+            <div class="cover-palette-main">
+              <div class="cover-palette-head">
+                <span class="cover-palette-label" id="coverPaletteLabel">封面主色（左键强调 · 右键主字）</span>
+                <button type="button" class="btn btn-xs" id="btnApplyCoverPalette" title="一键恢复为专辑封面自动配色">↻ 恢复</button>
+              </div>
+              <div class="cover-swatches-row" id="coverSwatchesRow"></div>
+            </div>
+          </div>
+          <div class="compact-slider-grid">
+            <div class="field">
+              <label><span>整体字号</span><strong id="valFontScale">100%</strong></label>
+              <input type="range" id="rngFontScale" min="60" max="140" value="100">
+            </div>
+            <div class="field">
+              <label><span>全局字间距</span><strong id="valLetterSpacing">0%</strong></label>
+              <input type="range" id="rngLetterSpacing" min="-15" max="45" step="1" value="0">
+            </div>
+            <div class="field">
+              <label><span>霓虹发光</span><strong id="valGlowStrength">100%</strong></label>
+              <input type="range" id="rngGlowStrength" min="0" max="200" step="5" value="100">
+            </div>
+            <div class="field">
+              <label><span>投影深度</span><strong id="valShadowStrength">100%</strong></label>
+              <input type="range" id="rngShadowStrength" min="0" max="200" step="5" value="100">
+            </div>
+            <div class="field">
+              <label>
+                <span style="display:inline-flex;align-items:center;gap:4px">文字描边 <input type="color" id="colStroke" value="#000000" title="描边颜色" style="width:16px;height:14px;border:none;background:none;padding:0;cursor:pointer"></span>
+                <strong id="valStrokeWidth">0 px</strong>
+              </label>
+              <input type="range" id="rngStrokeWidth" min="0" max="8" step="0.5" value="0">
+            </div>
+            <div class="field">
+              <label><span>狂野度</span><strong id="valChaos">35%</strong></label>
+              <input type="range" id="rngChaos" min="0" max="100" value="35">
+            </div>
+            <div class="field">
+              <label><span>运镜强度</span><strong id="valCamAmt">55%</strong></label>
+              <input type="range" id="rngCamAmt" min="0" max="100" value="55">
+            </div>
+            <div class="field">
+              <label><span>整体偏移</span><strong id="valOffset">0 ms</strong></label>
+              <input type="range" id="rngOffset" min="-1500" max="1500" step="20" value="0">
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Custom System & Local Font Studio (Collapsible to reduce clutter) -->
+        <details class="card card-collapse" id="cardCustomFonts">
+          <summary class="card-title collapse-head">
+            <span>🔤 自定义本机字体 / TTF</span>
+            <span class="tag" id="sysFontCountTag">扫描本机…</span>
+          </summary>
+          <div class="collapse-body">
+            <div class="font-role-grid">
+              <div class="field">
+                <label><span>冲击爆词</span></label>
+                <input type="text" id="inpFontBold" list="systemFontsDatalist" placeholder="如 Impact / 黑体">
+              </div>
+              <div class="field">
+                <label><span>常规主词</span></label>
+                <input type="text" id="inpFontSans" list="systemFontsDatalist" placeholder="如 微软雅黑 / 思源">
+              </div>
+              <div class="field">
+                <label><span>文艺衬线</span></label>
+                <input type="text" id="inpFontSerif" list="systemFontsDatalist" placeholder="如 宋体 / 楷体">
+              </div>
+              <div class="field">
+                <label><span>等宽角标</span></label>
+                <input type="text" id="inpFontMono" list="systemFontsDatalist" placeholder="如 Consolas / 仿宋">
+              </div>
+            </div>
+            <div class="field" style="margin-top:6px">
+              <label><span>字重覆盖</span></label>
+              <select id="selFontWeight">
+                <option value="auto" selected>跟随版式</option>
+                <option value="300">纤细 (300)</option>
+                <option value="400">常规 (400)</option>
+                <option value="600">中粗 (600)</option>
+                <option value="700">粗体 (700)</option>
+                <option value="900">特粗 (900)</option>
+              </select>
+            </div>
+            <div class="media-row" style="margin-top:6px">
+              <button class="btn btn-sm" id="btnLoadLocalFont">📂 导入 .ttf/.otf</button>
+              <button class="btn btn-sm btn-ghost" id="btnResetFonts">↺ 恢复默认</button>
+            </div>
+          </div>
+        </details>
+
+        <!-- 5. Switches (Collapsible to keep everyday workflow above the fold) -->
+        <details class="card card-collapse" id="cardAdvancedSwitches">
+          <summary class="card-title collapse-head">
+            <span>⚙️ 编舞与高级开关</span>
+            <span class="tag" id="switchesSummaryTag">6/8 开启</span>
+          </summary>
+          <div class="collapse-body">
+            <div class="toggle-list">
+              <label class="toggle"><span>主歌 / 副歌自动分段编舞</span><input type="checkbox" id="chkChoreo" checked></label>
+              <label class="toggle" title="载入音乐后自动分离中置人声频段，按音节与逗号气口把每个词对齐到真实唱词起音（默认开启）"><span>🎙️ 人声自动对词 (Vocal Sync)</span><input type="checkbox" id="chkVocalSync" checked></label>
+              <label class="toggle"><span>重鼓点自动卡点吸附 (Beat Snap)</span><input type="checkbox" id="chkBeatSnap" checked></label>
+              <label class="toggle"><span>共享词平滑迁移 (Carry)</span><input type="checkbox" id="chkCarry" checked></label>
+              <label class="toggle"><span>视频叠字高可读阴影描边</span><input type="checkbox" id="chkReadability" checked></label>
+              <label class="toggle"><span>9:16 竖屏抖音安全区避让</span><input type="checkbox" id="chkSafeVert" checked></label>
+              <label class="toggle"><span>副歌背景反色块切换</span><input type="checkbox" id="chkChorusBg"></label>
+              <label class="toggle"><span>自动剔除重叠翻译行</span><input type="checkbox" id="chkDropTrans"></label>
+              <label class="toggle"><span>长间奏自动插入歌名页</span><input type="checkbox" id="chkBreaks" checked></label>
+            </div>
+          </div>
+        </details>
+      </div>
+    </aside>
+
+    <!-- Draggable Splitter: Left Sidebar <-> Preview Stage -->
+    <div class="pane-resizer" id="resizerLeft" title="左右拖动调整左侧栏与预览窗口宽度（双击恢复默认）"></div>
+
+    <!-- Center Column: Real-Time Canvas Preview & Transport -->
+    <section class="stage-panel" id="stagePanel">
+      <div class="stage-toolbar">
+        <div class="stage-toolbar-left">
+          <div class="seg-control" id="bgModeControl">
+            <button class="seg-btn active" data-bg="dark" title="深色霓虹氛围底">霓虹</button>
+            <button class="seg-btn" data-bg="checker" title="透明棋盘格（预览透明抠图效果）">棋盘</button>
+            <button class="seg-btn" data-bg="black" title="纯黑底（滤色叠加预览）">纯黑</button>
+            <button class="seg-btn" data-bg="video" title="本地背景视频底图（未载入时点击直接选文件）">视频</button>
+            <button class="seg-btn" data-bg="live" title="剪映预览画面：支持草稿原片同步与实时窗口捕获（导出自动隐藏）">📡 剪映</button>
+          </div>
+          <label class="toggle stage-guide-toggle" title="切换安全区参考辅助线 (快捷键 G)">
+            <input type="checkbox" id="chkGuides">
+            <span>安全区</span>
+          </label>
+        </div>
+        <div class="stage-toolbar-right">
+          <div class="stage-zoom-group" title="显隐侧栏 ([ / ] / Tab) 或缩放预览窗口 (Ctrl+滚轮 / 拖右下角手柄)">
+            <button class="btn-xs" id="btnToggleLeftPanel" title="隐藏 / 显示左侧栏 (快捷键 [ )">◧</button>
+            <button class="btn-xs" id="btnToggleRightPanel" title="隐藏 / 显示右侧栏 (快捷键 ] )">◨</button>
+            <span class="szg-sep"></span>
+            <button class="btn-xs" id="btnStageZoomOut" title="缩小预览显示窗口">－</button>
+            <button class="btn-xs stage-zoom-val" id="btnStageZoomReset" title="点击恢复自适应窗口大小">适应</button>
+            <button class="btn-xs" id="btnStageZoomIn" title="放大预览显示窗口">＋</button>
+            <button class="btn-xs" id="btnStageExpand" title="纯净大画布：一键收起/还原左右侧栏 (快捷键 Tab )">⛶</button>
+          </div>
+          <div class="active-badge" id="activeBadge">就绪 · 等待播放</div>
+        </div>
+      </div>
+
+      <!-- Live Jianying Preview Bar: Switch seamlessly between Draft Timeline Sync & Live Window Capture -->
+      <div class="live-capture-bar" id="liveCaptureBar" style="display:none">
+        <div class="lcb-left">
+          <div class="lcb-mode-switch" title="按需切换：草稿同步（60fps原画自动对齐时间轴）或 窗口捕获（直看剪映滤镜/调色/特效）">
+            <button type="button" class="lcb-mode-btn" id="btnLiveModeDraft" data-lmode="draft">📂 草稿同步</button>
+            <button type="button" class="lcb-mode-btn active" id="btnLiveModeWin" data-lmode="window">📡 窗口捕获</button>
+          </div>
+          <div class="lcb-subgrp" id="liveWinControls">
+            <button type="button" class="btn-xs lcb-btn-snap" id="btnCaptureOnce" title="立即抓拍剪映当前预览帧并定格为排版参考底图（零后台占用）">📷 抓拍一次</button>
+            <button type="button" class="btn-xs lcb-btn-live" id="btnCaptureLive" title="持续实时捕获剪映预览播放器画面（约 8-12fps，拖剪映时间轴同步更新）">📡 持续捕获</button>
+            <button type="button" class="btn-xs" id="btnAutoDetectPlayer" title="自动识别剪映播放器视口位置，尽量免手动框选">🎯 自动定位</button>
+            <button type="button" class="btn-xs" id="btnCaptureCrop" title="打开可视化框选弹窗，微调裁切区域或切换捕获窗口（PR/达芬奇/AE也适用）">✂ 框选</button>
+            <span class="lcb-status" id="liveCaptureStatus">就绪 · 自动识别剪映专业版</span>
+          </div>
+          <div class="lcb-subgrp" id="liveDraftControls" style="display:none">
+            <select id="selPreviewDraft" class="lcb-draft-select" title="选择剪映草稿目录中的工程进行底图时间轴同步"></select>
+            <button type="button" class="btn-xs" id="btnReloadPreviewDraft" title="重新扫描草稿目录并刷新当前草稿时间轴">↻</button>
+            <button type="button" class="btn-xs lcb-btn-snap" id="btnBindDraftVideo" title="为当前草稿关联原片或低清代理视频（剪映 12.0.0 加密草稿关联一次即可 60fps 毫秒同步）">🎞️ 关联原片</button>
+            <span class="lcb-status" id="liveDraftStatus">请选择剪映草稿</span>
+          </div>
+        </div>
+        <div class="lcb-right">
+          <label class="lcb-dim-wrap" title="适度压暗参考底图方便看清歌词（不影响导出）">
+            <span>压暗</span>
+            <input type="range" id="rngLiveDim" min="0" max="65" step="5" value="12">
+            <em id="liveDimVal">12%</em>
+          </label>
+        </div>
+      </div>
+
+      <div class="canvas-wrap" id="canvasWrap">
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="previewCanvas" width="1920" height="1080"></canvas>
+          <div class="word-stage-overlay" id="wordStageOverlay" title="左键点词选中/拖拽移位 · 双击精调 · 右键弹出快捷菜单（默认不改时间轴）">
+            <svg class="word-stage-svg" id="wordStageSvg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+            <div class="word-stage-hint" id="wordStageHint" style="display:none"></div>
+          </div>
+          <div class="corner-pin-overlay" id="cornerPinOverlay" style="display:none">
+            <svg class="corner-pin-svg" id="cornerPinSvg" viewBox="0 0 1000 1000" preserveAspectRatio="none"></svg>
+            <div class="corner-pin-hint" id="cornerPinHint">📐 拖拽 4 个角点贴合视频墙面 / 地面（按 Esc 退出贴面模式）</div>
+            <button type="button" class="corner-pin-handle" data-pin="0" title="拖动左上角点">TL</button>
+            <button type="button" class="corner-pin-handle" data-pin="1" title="拖动右上角点">TR</button>
+            <button type="button" class="corner-pin-handle" data-pin="2" title="拖动右下角点">BR</button>
+            <button type="button" class="corner-pin-handle" data-pin="3" title="拖动左下角点">BL</button>
+          </div>
+          <div class="canvas-resize-handle" id="canvasResizeHandle" title="按住拖动调整预览显示窗口大小（双击恢复自适应）"></div>
+        </div>
+      </div>
+
+      <div class="transport">
+        <div class="timeline-bar">
+          <div class="timeline-markers" id="timelineMarkers"></div>
+          <input type="range" id="seekSlider" min="0" max="45" step="0.02" value="0">
+        </div>
+        <div class="transport-row">
+          <div class="transport-controls">
+            <button class="btn btn-sm" id="btnBack5">-5s</button>
+            <button class="play-btn" id="btnPlay" title="播放 / 暂停 (空格)">▶</button>
+            <button class="btn btn-sm" id="btnFwd5">+5s</button>
+          </div>
+          <div class="timecode" id="timecode">00:00.00 / 00:00.00</div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:11px;color:var(--text-2)" id="audioModeLabel">模拟节拍</span>
+            <div class="beat-meter"><i id="beatFill"></i></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Draggable Horizontal Splitter in Compact Companion Mode (Resize preview stage height) -->
+    <div class="float-stage-resizer" id="resizerFloatStage" title="上下拖动调整精简侧栏预览窗口高度（双击恢复默认）"></div>
+
+    <!-- Draggable Splitter: Preview Stage <-> Right Lyrics List -->
+    <div class="pane-resizer" id="resizerRight" title="左右拖动调整预览窗口与右侧歌词栏宽度（双击恢复默认）"></div>
+
+    <!-- Right Column: Per-Line Timeline & Inspector -->
+    <aside class="panel panel-right">
+      <div class="right-header">
+        <div class="right-header-title">
+          <h3>逐句编排清单</h3>
+          <span style="font-size:11px;color:var(--text-2)" id="lineCountLabel">0 句</span>
+        </div>
+        <div class="right-header-actions">
+          <button class="btn-xs btn-add-line" id="btnAddLine" title="在当前句下方或当前播放头位置添加一句新歌词">＋ 加一句</button>
+          <button class="btn-xs" id="btnExportLrc" title="将当前修改后的歌词与时间轴导出保存为 .lrc 文件">⬇ LRC</button>
+        </div>
+      </div>
+
+      <div class="lines-select-bar" id="linesSelectBar">
+        <div class="lines-select-stats">
+          <span class="dirty-count-pill" id="dirtyCountPill" style="display:none">● 已改 0 句</span>
+          <span class="checked-count-text" id="checkedCountText">未勾选（默认替换已改句）</span>
+        </div>
+        <div class="lines-select-actions">
+          <button class="btn-xs" id="btnLinesSelDirty" title="一键勾选所有已修改过的歌词句">选已改</button>
+          <button class="btn-xs" id="btnLinesSelAll" title="勾选全部歌词句">全选</button>
+          <button class="btn-xs" id="btnLinesSelNone" title="清空勾选">清空</button>
+        </div>
+      </div>
+
+      <div class="director-banner" id="directorBanner"></div>
+
+      <div class="lines-list" id="linesList"></div>
+
+      <div class="inspector" id="lineInspector">
+        <div class="inspector-title">
+          <span id="inspHeader">点击上方任意一句歌词微调</span>
+          <span class="insp-title-actions">
+            <button class="btn-xs btn-add-line" id="btnInsertAfterLine" style="display:none" title="在本句之后插入一句新歌词">＋ 插一句</button>
+            <button class="btn-xs btn-danger-xs" id="btnDeleteLine" style="display:none" title="删除此句歌词（支持 Ctrl+Z 撤销）">🗑 删句</button>
+            <button class="btn-xs" id="btnResetLine" style="display:none" title="重置此句版式/动效/配色微调">重置</button>
+          </span>
+        </div>
+        <div id="inspBody" style="display:none">
+          <div class="line-smart-grid">
+            <button class="btn btn-sm btn-shuffle" id="btnShuffleLine" title="按本句字数和当前歌曲曲风随机换一个版式（保留字体和颜色）">🎲 适配换版式</button>
+            <button class="btn btn-sm btn-ai" id="btnShuffleLineStyle" title="按歌曲曲风为本句整套随机抽配：版式 + 动效 + 速率 + 强调色 + 图形装饰">🎨 适配抽本句</button>
+            <button class="btn btn-sm btn-ag" id="btnAgLineCurate" title="让反重力 (Antigravity) 结合前后句与音频节拍，为本句挑选最合适的版式、字体与卡点">⚡ 反重力配本句</button>
+            <button class="btn btn-sm btn-ag-orig" id="btnAgLineOriginal" title="让反重力 (Antigravity) 识别本句词意与音频情绪，原创设计专属单句图形动效并实时推送">🧠 反重力原创本句</button>
+          </div>
+          <div class="line-style-copy-row">
+            <button type="button" class="btn-xs" id="btnInheritPrevStyle" title="一键把上一句的版式、动效、字体、配色、字号、3D透视与拆轨复制到本句（保留本句歌词与时间）">⬆ 沿用上句</button>
+            <button type="button" class="btn-xs" id="btnCopyLineStyle" title="复制本句完整视觉样式（版式/动效/字体/配色/字号/3D透视/拆轨）">📋 复制样式</button>
+            <button type="button" class="btn-xs" id="btnPasteLineStyle" disabled title="先点「📋 复制样式」，再选中目标句（或勾选多句）点此粘贴">📥 粘贴样式</button>
+            <button type="button" class="btn-xs" id="btnApplyStyleNext" title="直接把本句样式复制到下一句并跳转预览">⬇ 套到下句</button>
+          </div>
+          <div class="field">
+            <label>
+              <span>歌词文本（Enter 换行）</span>
+              <span class="insp-inline-tools">
+                <input type="color" id="inspAccent" value="#ff4d6d" title="本句强调色" style="width:20px;height:16px;border:none;background:none;padding:0;cursor:pointer">
+                <button class="btn-xs" id="btnTapSyncLine" title="边听原歌边按 K / Enter / 空格 逐词敲点，100% 精准对齐本句每个词的唱词瞬间">🎹 敲词</button>
+                <button class="btn-xs btn-free-outline" id="btnExportThisLine" title="直接把这一句渲染导出为独立视频文件，方便拖进剪映人工对轨">📦 导本句</button>
+                <button class="btn-xs" id="btnJumpLine" title="跳转播放头到此句">▶ 预览</button>
+              </span>
+            </label>
+            <textarea id="inspText" class="insp-text-area" rows="2" placeholder="输入歌词，按 Enter 直接换行（Ctrl+Enter 完成）…"></textarea>
+            <div id="tapSyncBar" class="tap-sync-bar" style="display:none">
+              <div class="tap-sync-head">
+                <span id="tapSyncStatus">🎹 随歌敲词：按 <b>K</b> / <b>空格</b> / <b>Enter</b> 敲下当前高亮词</span>
+                <span class="tap-sync-actions">
+                  <button type="button" class="btn-micro" id="btnTapSyncHit" title="敲下当前高亮词（等同按 K / 空格 / Enter）">👇 敲下</button>
+                  <button type="button" class="btn-micro" id="btnTapSyncRestart" title="从本句第 1 个词重新播放敲点">↺ 重敲</button>
+                  <button type="button" class="btn-micro" id="btnTapSyncClear" title="清除本句手动逐词时间，恢复人声自动对词" style="display:none">🧹 恢复自动</button>
+                  <button type="button" class="btn-micro" id="btnTapSyncStop" title="退出敲词 (Esc)">✕</button>
+                </span>
+              </div>
+              <div id="tapSyncWords" class="tap-sync-words"></div>
+            </div>
+          </div>
+          <div class="insp-time-row">
+            <div class="insp-time-cell">
+              <div class="insp-time-lbl">
+                <span>开始时间</span>
+                <button class="btn-micro" id="btnSnapStartNow" title="把本句开始时间设为当前播放头位置">⏱取当前</button>
+              </div>
+              <div class="insp-time-ctrl">
+                <button class="btn-nudge" id="btnStartMinus" title="提前 0.10s（按住 Shift 调 0.50s）">−</button>
+                <input type="text" id="inspStartTime" class="insp-time-inp" value="00:00.00" title="支持 00:12.50、1:05 或 12.5；回车生效，↑↓微调">
+                <button class="btn-nudge" id="btnStartPlus" title="延后 0.10s（按住 Shift 调 0.50s）">+</button>
+              </div>
+            </div>
+            <div class="insp-time-cell">
+              <div class="insp-time-lbl">
+                <span>结束 <em id="inspDurTag">3.0s</em></span>
+                <button class="btn-micro" id="btnSnapEndNow" title="把本句结束时间设为当前播放头位置（清空输入框恢复自动衔接下句）">⏱取当前</button>
+              </div>
+              <div class="insp-time-ctrl">
+                <button class="btn-nudge" id="btnEndMinus" title="缩短 0.10s（按住 Shift 调 0.50s）">−</button>
+                <input type="text" id="inspEndTime" class="insp-time-inp" value="00:03.00" placeholder="自动" title="支持 00:15.20 或 15.2；清空恢复自动衔接下句，↑↓微调">
+                <button class="btn-nudge" id="btnEndPlus" title="延长 0.10s（按住 Shift 调 0.50s）">+</button>
+              </div>
+            </div>
+          </div>
+          <div class="inspector-grid">
+            <div class="field">
+              <label><span>锁定本句版式</span></label>
+              <select id="inspLayout"></select>
+            </div>
+            <div class="field">
+              <label><span>锁定本句转场</span></label>
+              <select id="inspTransition"></select>
+            </div>
+          </div>
+          <div class="inspector-grid">
+            <div class="field">
+              <label><span>排版折行（不改文案）</span></label>
+              <select id="inspWrapRows" title="在不修改原歌词文本的前提下，控制本句在画布上的排版行数（优先在逗号/停顿处自然折行）">
+                <option value="0">自动（跟随版式）</option>
+                <option value="1">强制 1 行（不折行）</option>
+                <option value="2">排版折成 2 行</option>
+                <option value="3">排版折成 3 行</option>
+                <option value="4">排版折成 4 行</option>
+              </select>
+            </div>
+            <div class="field">
+              <label><span>排版行对齐</span></label>
+              <select id="inspWrapAlign" title="调整本句多行歌词的水平对齐方式">
+                <option value="auto">跟随版式默认</option>
+                <option value="left">左对齐</option>
+                <option value="center">居中对齐</option>
+                <option value="right">右对齐</option>
+              </select>
+            </div>
+          </div>
+          <div class="inspector-grid">
+            <div class="field">
+              <label><span>本句字号</span><strong id="inspScaleVal">100%</strong></label>
+              <input type="range" id="inspScale" min="60" max="150" value="100">
+            </div>
+            <div class="field">
+              <label><span>本句字间距</span><strong id="inspLsVal">0%</strong></label>
+              <input type="range" id="inspLetterSpacing" min="-15" max="45" step="1" value="0">
+            </div>
+          </div>
+          <div class="inspector-grid">
+            <div class="field">
+              <label><span>水平偏移 X</span><strong id="inspXVal">0%</strong></label>
+              <input type="range" id="inspX" min="-35" max="35" value="0">
+            </div>
+            <div class="field">
+              <label><span>垂直偏移 Y</span><strong id="inspYVal">0%</strong></label>
+              <input type="range" id="inspY" min="-35" max="35" value="0">
+            </div>
+          </div>
+          <div class="inspector-grid">
+            <div class="field">
+              <label><span>本句场景/时间码角标</span></label>
+              <select id="inspMetaLabels" title="单独控制本句的 35MM / SCENE / 时间码角标显隐（默认跟随全局关闭，开启后可在画布双击改字与拖移）">
+                <option value="auto">跟随全局（默认不显示）</option>
+                <option value="show">显示本句角标</option>
+                <option value="hide">隐藏本句角标</option>
+              </select>
+            </div>
+            <div class="field">
+              <label><span>本句排版元素</span></label>
+              <button type="button" class="btn btn-sm" id="btnRestoreLineDecos" style="width:100%" title="恢复本句被隐藏或微调过的装饰竖线/横线/角标等排版元素">↺ 恢复本句装饰元素</button>
+            </div>
+          </div>
+          <details class="insp-polish-box" id="inspPolishBox">
+            <summary class="insp-polish-head">✨ 质感精调（行距 / 倾斜 / 发光 / 描边 / 投影 / 透明）</summary>
+            <div class="inspector-grid" style="margin-top:6px">
+              <div class="field">
+                <label><span>行距 / 词距</span><strong id="inspLineSpVal">100%</strong></label>
+                <input type="range" id="inspLineSpacing" min="60" max="160" step="2" value="100">
+              </div>
+              <div class="field">
+                <label><span>画面倾斜</span><strong id="inspRotVal">0°</strong></label>
+                <input type="range" id="inspRotate" min="-25" max="25" step="1" value="0">
+              </div>
+              <div class="field">
+                <label><span>霓虹发光</span><strong id="inspGlowVal">跟随全局</strong></label>
+                <input type="range" id="inspGlow" min="0" max="200" step="5" value="100">
+              </div>
+              <div class="field">
+                <label><span>文字描边</span><strong id="inspStrokeVal">跟随全局</strong></label>
+                <input type="range" id="inspStroke" min="0" max="8" step="0.5" value="0">
+              </div>
+              <div class="field">
+                <label><span>投影深度</span><strong id="inspShadowVal">跟随全局</strong></label>
+                <input type="range" id="inspShadow" min="0" max="200" step="5" value="100">
+              </div>
+              <div class="field">
+                <label><span>不透明度</span><strong id="inspOpVal">100%</strong></label>
+                <input type="range" id="inspOpacity" min="20" max="100" step="2" value="100">
+              </div>
+            </div>
+          </details>
+          <details class="insp-polish-box" id="inspPerspBox">
+            <summary class="insp-polish-head" id="inspPerspSummary">📐 3D 透视与拆轨导出（仅对本句生效）</summary>
+            <div class="persp-presets-row" style="margin-top:6px">
+              <button type="button" class="btn-micro persp-preset-btn" data-persp="left_wall" title="左大右小 · 贴合左侧墙面">左墙面</button>
+              <button type="button" class="btn-micro persp-preset-btn" data-persp="right_wall" title="右大左小 · 贴合右侧墙面">右墙面</button>
+              <button type="button" class="btn-micro persp-preset-btn" data-persp="floor" title="上远下近 · 躺平贴地面">地面躺平</button>
+              <button type="button" class="btn-micro persp-preset-btn" data-persp="ceiling" title="上近下远 · 仰视天顶">仰视天顶</button>
+              <button type="button" class="btn-micro" id="btnResetPersp" title="清空本句 3D 透视与四角贴面">↺ 重置</button>
+            </div>
+            <div class="inspector-grid" style="margin-top:6px">
+              <div class="field">
+                <label><span>上下俯仰 Pitch</span><strong id="inspPerspPitchVal">0°</strong></label>
+                <input type="range" id="inspPerspPitch" min="-60" max="60" step="1" value="0">
+              </div>
+              <div class="field">
+                <label><span>左右侧立 Yaw</span><strong id="inspPerspYawVal">0°</strong></label>
+                <input type="range" id="inspPerspYaw" min="-60" max="60" step="1" value="0">
+              </div>
+            </div>
+            <div class="inspector-grid">
+              <div class="field">
+                <label><span>透视强弱 Depth</span><strong id="inspPerspDepthVal">55%</strong></label>
+                <input type="range" id="inspPerspDepth" min="15" max="100" step="1" value="55">
+              </div>
+              <div class="field" style="display:flex;align-items:flex-end">
+                <button type="button" class="btn btn-sm" id="btnToggleCornerPin" style="width:100%" title="在预览画面上直接拖动 4 个角点，把本句歌词精准贴在视频墙面、路面或建筑上">📐 画布拖四角贴面</button>
+              </div>
+            </div>
+            <div class="field" style="margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,0.09)">
+              <label>
+                <span>本句拆轨导出（按需拆，不拖慢整首歌）</span>
+              </label>
+              <select id="inspSplitExport">
+                <option value="none">关闭（整句单素材 · 默认最快）</option>
+                <option value="layers">按前后景拆层（背景 / 主词 / 前景 · 方便夹人物抠像）</option>
+                <option value="chunks">按行 / 词块分块（2~3 块独立素材 · 每块单独拉透视）</option>
+              </select>
+              <div class="split-preview-bar" id="inspSplitPreviewRow" style="display:none"></div>
+            </div>
+          </details>
+          <details class="insp-polish-box" id="inspAdvBox">
+            <summary class="insp-polish-head">⚙️ 进阶（爆词 / 节奏速率 / 剪映分层 / 单句字体）</summary>
+            <div class="inspector-grid" style="margin-top:6px">
+              <div class="field">
+                <label><span>本句重点爆词</span></label>
+                <input type="text" id="inspHeroWord" placeholder="如：心跳 / light">
+              </div>
+              <div class="field">
+                <label><span>动效节奏速率</span></label>
+                <select id="inspPacing">
+                  <option value="normal">标准节奏 (Normal)</option>
+                  <option value="snap">⚡ 重鼓强卡点 (Snap)</option>
+                  <option value="build">📈 蓄力递进 (Build)</option>
+                  <option value="float">☁️ 抒情慢漂浮 (Float)</option>
+                </select>
+              </div>
+            </div>
+            <div class="inspector-grid">
+              <div class="field">
+                <label><span>剪映层级角色</span></label>
+                <select id="inspLayerRole">
+                  <option value="standard">标准双层（主词+爆词）</option>
+                  <option value="bg_emphasis">底层背景巨字（可夹抠像）</option>
+                  <option value="hero_solo">全句置顶爆词层</option>
+                  <option value="whisper_note">角标轻语层</option>
+                </select>
+              </div>
+              <div class="field">
+                <label><span>剪映字形角色</span></label>
+                <select id="inspFontRole">
+                  <option value="auto">跟随版式自动</option>
+                  <option value="bold_display">冲击粗体 (Bold)</option>
+                  <option value="clean_sans">现代黑体 (Sans)</option>
+                  <option value="editorial_serif">文艺衬线 (Serif)</option>
+                  <option value="mono_code">机械等宽 (Mono)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label><span>本句单独指定字体（留空跟随全局）</span></label>
+              <input type="text" id="inspFontFamily" list="systemFontsDatalist" placeholder="搜索本机字体，如 KaiTi / SimSun / Impact">
+            </div>
+          </details>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Export Modal: Tab 1 Direct Video Assets (Manual Timeline) / Tab 2 Jianying 12.0.0 Draft -->
+  <div class="modal-backdrop" id="exportModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="exportModalTitle">🚀 导出素材 / 剪映 12.0.0 草稿</h2>
+        <button class="btn btn-sm btn-ghost" id="btnCloseExport">✕</button>
+      </div>
+      <div class="bp-modal-tabs" id="exportModalTabs">
+        <button class="bp-tab-btn" data-extab="assets">📦 直接导出素材（人工调时间轴 · 0积分）</button>
+        <button class="bp-tab-btn active" data-extab="draft">🚀 导出剪映 12.0.0 草稿（自动摆轨）</button>
+      </div>
+      <div class="modal-body">
+        <!-- Shared GPU Encoder Status Badge -->
+        <div class="gpu-badge" id="gpuStatusBadge">
+          <span class="dot"></span>
+          <span id="gpuStatusText">正在检测本机显卡 WebCodecs 硬件编码器…</span>
+        </div>
+
+        <!-- TAB 1: Direct Video Assets Export (Manual Timeline Editing in Jianying/PR/AE!) -->
+        <div id="exportPaneAssets" style="display:none;flex-direction:column;gap:10px">
+          <div>
+            <div style="font-size:12px;font-weight:600;margin-bottom:6px">选择要直接导出的素材范围（导出后拖进剪映，自己人工自由摆时间轴与层级）</div>
+            <div class="asset-scope-grid" id="assetScopeCards">
+              <div class="mode-card active" data-scope="all_lines">
+                <div class="mode-card-title">🧩 全部逐句独立素材</div>
+                <div class="mode-card-desc">每句输出 1 个干净短片（01_词句.mp4…），拖进剪映随意对齐口型与轨层</div>
+              </div>
+              <div class="mode-card" data-scope="selected_or_dirty">
+                <div class="mode-card-title">✅ 仅导勾选 / 已改句</div>
+                <div class="mode-card-desc" id="assetScopeSelHint">只渲染刚修改或勾选的句子，极速局部出片</div>
+              </div>
+              <div class="mode-card" data-scope="current_line">
+                <div class="mode-card-title">🎯 仅导当前选中本句</div>
+                <div class="mode-card-desc" id="assetScopeCurHint">秒级只导出右侧正在微调的那 1 句素材</div>
+              </div>
+              <div class="mode-card" data-scope="full_video">
+                <div class="mode-card-title">🎞️ 整曲单条动效视频</div>
+                <div class="mode-card-desc">整首歌合为 1 条纯歌词视频，拖到主轨上方对齐起点即可</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label><span>素材保存目录（可直接选桌面/项目素材盘，会自动记住）</span></label>
+            <div class="path-row">
+              <input type="text" id="inpAssetDir" placeholder="例如 D:/LyricsStudio/renders（留空默认程序目录 renders/）">
+              <button class="btn btn-sm" id="btnPickAssetDir">📁 选择目录…</button>
+            </div>
+          </div>
+
+          <div class="inspector-grid">
+            <div class="field">
+              <label><span>本次素材子文件夹名（留空直接放上述目录）</span></label>
+              <input type="text" id="inpAssetSubdir" value="动态歌词素材包">
+            </div>
+            <div class="field">
+              <label><span>导出帧率 (FPS)</span></label>
+              <select id="selAssetFps">
+                <option value="24">24 fps（电影质感）</option>
+                <option value="30" selected>30 fps（推荐，渲染快）</option>
+                <option value="60">60 fps（极致丝滑）</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label><span>视频编码与透明叠加格式</span></label>
+            <select id="selAssetFmt">
+              <option value="gpu_mp4_screen" selected>⚡ GPU 极速黑底 MP4（进剪映混合模式选「滤色」透明叠加 · 10× 极速）</option>
+              <option value="mov_alpha">🎬 真透明 QuickTime .mov（32-bit RGBA Alpha · 拖进剪映直接透明）</option>
+              <option value="gpu_mp4_green">🟩 GPU 极速绿幕 MP4（进剪映色度抠图去绿底）</option>
+            </select>
+          </div>
+
+          <div class="toggle-list">
+            <label class="toggle"><span>⚡ 智能复用已渲染素材（未改动的句子秒级复用，避免重复渲染）</span><input type="checkbox" id="chkAssetReuseCache" checked></label>
+            <label class="toggle"><span>导出完成后自动打开素材文件夹（方便直接 Ctrl+A 拖进剪映）</span><input type="checkbox" id="chkAssetOpenFolder" checked></label>
+            <label class="toggle"><span>同时生成 00_台词时间参考.txt（标明每句建议起止时间供人工参考）</span><input type="checkbox" id="chkAssetWriteGuide" checked></label>
+          </div>
+        </div>
+
+        <!-- TAB 2: Export Jianying 12.0.0 Draft -->
+        <div id="exportPaneDraft" style="display:flex;flex-direction:column;gap:10px">
+        <div>
+          <div style="font-size:12px;font-weight:600;margin-bottom:6px">选择导出路线（推荐模式 C 双轨合体）</div>
+          <div class="mode-cards" id="exportModeCards">
+            <div class="mode-card active" data-mode="hybrid">
+              <div class="mode-card-title">🌟 模式 C：双轨合体</div>
+              <div class="mode-card-desc">同一草稿同时包含「100%高还原透明动效轨」+「原生可编辑文字轨」，进剪映随时切换改字</div>
+            </div>
+            <div class="mode-card" data-mode="native">
+              <div class="mode-card-title">✏️ 模式 A：原生可编辑</div>
+              <div class="mode-card-desc">纯剪映原生多轨文字 + 关键帧（秒级生成），进剪映可直接双击改字、换花字与字体</div>
+            </div>
+            <div class="mode-card" data-mode="overlay">
+              <div class="mode-card-title">🎬 模式 B：透明动效层</div>
+              <div class="mode-card-desc">渲染 100% 完整还原 79 种排版与 41 种动效的透明视频并自动写入剪映画中画轨</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label><span>剪映草稿根目录（可自动检测或手动选择）</span></label>
+          <div class="path-row">
+            <input type="text" id="inpDraftRoot" placeholder="例如 D:/JianyingPro Drafts（自动检测或点击右侧选择）">
+            <button class="btn btn-sm" id="btnPickDraftRoot">选择目录…</button>
+          </div>
+        </div>
+
+        <div class="inspector-grid">
+          <div class="field">
+            <label><span>新草稿名称</span></label>
+            <input type="text" id="inpDraftName" value="动态歌词排版">
+          </div>
+          <div class="field">
+            <label><span>导出帧率 (FPS)</span></label>
+            <select id="selExportFps">
+              <option value="24">24 fps（电影质感）</option>
+              <option value="30" selected>30 fps（推荐，渲染快）</option>
+              <option value="60">60 fps（极致丝滑，文件较大）</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="overlayOptsGroup" class="card" style="padding:10px">
+          <div class="card-title" style="margin-bottom:8px">
+            <span>⚡ 高还原动效视频层设置（GPU 硬件加速 · 0 积分本地）</span>
+          </div>
+          <div class="inspector-grid" style="margin-top:4px">
+            <div class="field" style="margin:0">
+              <label><span>视频编码与透明通道格式</span></label>
+              <select id="selOverlayFmt">
+                <option value="gpu_mp4_screen" selected>⚡ GPU 硬件极速 MP4（黑底滤色 · 10× 加速）</option>
+                <option value="mov_alpha">🎬 真透明 QuickTime .mov（32-bit 预乘 RGBA）</option>
+                <option value="gpu_mp4_green">🟩 GPU 硬件极速 MP4（绿幕底 · 色度抠图）</option>
+                <option value="webm_screen">🎞️ WebM 黑底滤色（备用）</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0">
+              <label><span>素材切分粒度（剪映后期可修改性）</span></label>
+              <select id="selOverlayClipMode">
+                <option value="per_line" selected>🧩 一句一个独立素材（推荐 · 自动关联无损换源）</option>
+                <option value="full">🎞️ 整曲合并为 1 条视频</option>
+              </select>
+            </div>
+          </div>
+          <div class="toggle-list" style="margin-top:6px">
+            <label class="toggle"><span>⚡ 智能复用已渲染素材（已在 renders 渲染且未改动的句子直接复用，跳过重复渲染）</span><input type="checkbox" id="chkReuseRenderCache" checked></label>
+          </div>
+        </div>
+
+        <div id="nativeOptsGroup" class="card" style="padding:10px">
+          <div class="card-title" style="margin-bottom:8px"><span>剪映 12.0.0 原生可编辑文字设置（针对改字体 / 大小 / 层关系优化）</span></div>
+          <div class="inspector-grid">
+            <div class="field">
+              <label><span>轨道分组方式（改层关系 / 批量换字体）</span></label>
+              <select id="selTrackGrouping">
+                <option value="semantic" selected>⭐ 语义分层轨（底层背景大字 / 中层主词 / 顶层爆词 / 角标）</option>
+                <option value="fontRole">🎨 字形角色轨（冲击粗体 / 现代黑体 / 衬线 / 等宽各占独立轨）</option>
+                <option value="compact">📦 合并精简轨（最少轨道数）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label><span>关键帧与改大小策略</span></label>
+              <select id="selKeyframeMode">
+                <option value="easy_resize" selected>⭐ 易改大小模式（位置+旋转+透明，不锁缩放，进剪映随便拖框！）</option>
+                <option value="full">🎬 完整电影关键帧（含弹性缩放 + 词义缩放，改「字号」即可）</option>
+                <option value="static">📐 纯静态排版（零关键帧，方便进剪映套官方入场动画）</option>
+              </select>
+            </div>
+          </div>
+          <div class="inspector-grid" style="margin-top:6px">
+            <div class="field">
+              <label><span>文字拆分粒度</span></label>
+              <select id="selGranularity">
+                <option value="word" selected>逐词精排（完整还原 38 种版式）</option>
+                <option value="line">整行轻量（每句 1 条文字，最快改文案）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label><span>全局剪映字号微调</span><strong id="valJyFontScale">1.00x</strong></label>
+              <input type="range" id="rngJyFontScale" min="60" max="150" value="100">
+            </div>
+          </div>
+          <div class="stat-grid-3" style="margin-top:6px">
+            <div class="field" style="margin:0">
+              <label><span>底层大字</span><strong id="valLayerBg">1.0x</strong></label>
+              <input type="range" id="rngLayerBg" min="60" max="150" value="100">
+            </div>
+            <div class="field" style="margin:0">
+              <label><span>中层主词</span><strong id="valLayerMid">1.0x</strong></label>
+              <input type="range" id="rngLayerMid" min="60" max="150" value="100">
+            </div>
+            <div class="field" style="margin:0">
+              <label><span>顶层爆词</span><strong id="valLayerHero">1.08x</strong></label>
+              <input type="range" id="rngLayerHero" min="70" max="160" value="108">
+            </div>
+          </div>
+          <div class="toggle-list" style="margin-top:8px">
+            <label class="toggle" id="rowHideTextInHybrid"><span>模式 C 默认先隐藏原生文字轨（进剪映点小眼睛即显）</span><input type="checkbox" id="chkHideTextHybrid" checked></label>
+          </div>
+        </div>
+        </div><!-- /#exportPaneDraft -->
+
+        <div class="progress-box" id="exportProgressBox">
+          <div class="progress-text">
+            <span id="exportProgressMsg">准备导出…</span>
+            <strong id="exportProgressPct">0%</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="exportProgressFill"></div></div>
+        </div>
+
+        <div class="result-box" id="exportResultBox"></div>
+      </div>
+
+      <div class="modal-foot">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0">
+          <div style="font-size:11px;color:var(--text-2)" id="exportSummaryHint">画幅 1920×1080</div>
+          <button class="btn-xs" id="btnOpenRendersFromExport" title="查看并勾选删除 renders 文件夹中不需要的旧渲染素材">🧹 清理缓存</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-danger" id="btnCancelRender" style="display:none">⏹ 终止渲染</button>
+          <button class="btn" id="btnOpenDraftFolder" style="display:none">📂 打开草稿文件夹</button>
+          <button class="btn btn-primary" id="btnRunExport">开始生成剪映草稿</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Docked Conversational AI Co-Director Drawer (Non-blocking: preview canvas stays live beside chat!) -->
+  <aside class="ai-drawer" id="aiDrawer" aria-label="AI 导演协同对话">
+    <div class="ai-drawer-head">
+      <div class="ai-drawer-title">
+        <span class="ai-dot"></span>
+        <div>
+          <h2>💬 AI 节奏与排版对话导演</h2>
+          <div class="ai-drawer-sub" id="chatHeaderSub">边聊边看画布实时变 · 支持改字体与音频诊断</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:5px;align-items:center">
+        <button class="btn btn-sm btn-ghost" id="btnToggleBpDrawer" title="打开蓝图库与 AI 自定义组件库管理器">📚 蓝图库</button>
+        <button class="btn btn-sm btn-ghost" id="btnResetChat" title="清空当前对话并开启新会话">↺ 清空</button>
+        <button class="btn btn-sm btn-ghost" id="btnCloseAI">✕</button>
+      </div>
+    </div>
+
+    <!-- Mode Selector: Instant Local Director / Zero-Credit Jianying / Antigravity MCP / Gemini 4 -->
+    <div class="chat-mode-row chat-mode-4" id="chatModeRow">
+      <button class="chat-mode-btn active" data-mode="local" title="零配置立即可聊：全方位音频识别、排版/特效/运镜/字体组合设计、单句微调">✨ 歌词导演</button>
+      <button class="chat-mode-btn" data-mode="jianying" title="0积分优先剪映联动：一键生成逐句草稿、导出素材包、0积分物理无损换源（可选耗积分MCP）">✂️ 剪映联动</button>
+      <button class="chat-mode-btn" data-mode="antigravity" title="通过 kinetic-lyrics MCP 与 Antigravity 实时双向直连">🤝 Antigravity</button>
+      <button class="chat-mode-btn" data-mode="gemini" title="直连 Gemini 4 API 多轮听歌对话">💎 Gemini 4</button>
+    </div>
+
+    <!-- Audio & Layout Status Strip + 1-Click Audit -->
+    <div class="chat-context-bar" id="chatContextBar">
+      <div class="chat-ctx-info">
+        <strong id="chatCtxVibe">118 BPM · 模拟节拍</strong>
+        <span id="chatCtxMeta">16:9 · 0 句歌词</span>
+      </div>
+      <button class="btn btn-sm btn-ai" id="btnChatAudit">🎧 AI 自定视觉速度与排版</button>
+    </div>
+
+    <!-- Gemini 4 Multi-Turn Settings Strip (shown in gemini mode) -->
+    <div class="chat-subbar" id="chatGeminiBar" style="display:none">
+      <div class="inspector-grid">
+        <div class="field" style="margin:0">
+          <label><span>Gemini 4 模型</span></label>
+          <select id="selGeminiModel">
+            <option value="gemini-4-hydrogen" selected>gemini-4-hydrogen（快 · 多模态）</option>
+            <option value="gemini-4-neon">gemini-4-neon（旗舰创意）</option>
+            <option value="gemini-4-carbon">gemini-4-carbon（深度编排）</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0">
+          <label><span>Gemini API Key</span></label>
+          <input type="password" id="inpGeminiKey" placeholder="AIza...">
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px">
+        <label class="toggle" style="font-size:11px;gap:6px"><input type="checkbox" id="chkSendAudio" checked><span>首轮附带压缩音频听歌分析</span></label>
+        <input type="text" id="inpGeminiBase" placeholder="自定义 Endpoint（选填）" style="width:155px;font-size:11px;padding:3px 6px">
+      </div>
+    </div>
+
+    <!-- Zero-Credit First Jianying Integration Strip (shown in jianying mode) -->
+    <div class="chat-subbar" id="chatJyBar" style="display:none">
+      <div style="display:flex;align-items:center;gap:5px;margin-bottom:6px">
+        <select id="selChatJyDraft" style="flex:1;min-width:0;font-size:11px;padding:4px 6px">
+          <option value="">正在读取剪映草稿…</option>
+        </select>
+        <button class="btn btn-sm" id="btnChatJyRefresh" title="刷新剪映草稿列表（免费本地读取）">↻</button>
+        <button class="btn btn-sm" id="btnChatJySplit" title="把剪映自动左右分屏贴靠（免费）">🪟 分屏</button>
+        <button class="btn btn-sm" id="btnChatJyOpen" title="在剪映中打开所选草稿（免费）">打开</button>
+      </div>
+      <div class="jy-render-opts-row">
+        <select id="selChatJyFps" title="选择 GPU 渲染帧率 (FPS)">
+          <option value="24">24 fps</option>
+          <option value="30" selected>30 fps</option>
+          <option value="60">60 fps</option>
+        </select>
+        <select id="selChatJyFmt" title="选择视频透明通道格式">
+          <option value="gpu_mp4_screen" selected>⚡ 黑底MP4(滤色)</option>
+          <option value="mov_alpha">🎬 真透明MOV</option>
+          <option value="gpu_mp4_green">🟩 绿幕MP4</option>
+        </select>
+        <select id="selChatJyClipMode" title="选择插入剪映的素材切分方式">
+          <option value="per_line" selected>🧩 一句一素材</option>
+          <option value="full">🎞️ 整曲单条</option>
+        </select>
+      </div>
+      <div class="jy-render-actions-row">
+        <button class="btn btn-sm btn-free" id="btnJyZeroCreditDraft" title="0 积分纯本地生成逐句歌词草稿（已含精确时间轴+滤色混合）。若要并入已有 MV 草稿：打开本草稿 Ctrl+A → Ctrl+C，切回 MV 草稿 Ctrl+V 即可秒贴！后续改句直接 0 积分无损换源！">🆓 0积分逐句草稿</button>
+        <button class="btn btn-sm btn-amber" id="btnChatJyReplaceSelected" title="仅渲染已修改或勾选的单句/多句，默认走 0 积分物理无损换源，100% 保留你在剪映里挪动的位置/层级/蒙版">🔒 0积分换源 (0)</button>
+        <button class="btn btn-sm" id="btnChatJyTogglePicker" title="展开/收起选句清单，可自由多选要单独渲染替换的句子">☑ 挑句</button>
+      </div>
+      <div class="jy-replace-mode-row">
+        <span class="jy-rep-lbl">替换策略</span>
+        <select id="selChatJyReplaceMode" title="默认采用 0 积分物理无损换源，绝不消耗剪映积分且 100% 保留你在剪映里的手工挪动与层级">
+          <option value="inplace_lossless" selected>🔒 0积分物理无损换源（推荐·保位置/层级/蒙版）</option>
+          <option value="mcp_by_name">💳 MCP按名替换（耗剪映积分·免退草稿）</option>
+        </select>
+        <span class="jy-link-pill" id="chatJyLinkBadge" title="当前已关联支持 0 积分无损换源的独立歌词句数">未关联</span>
+      </div>
+      <div class="jy-aux-row">
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+          <button class="btn-xs btn-free-outline" id="btnJyZeroCreditPack" title="打开统一独立素材导出面板（支持选保存目录、逐句/已改/单句/整曲，0积分）">📦 导出素材…</button>
+          <button class="btn-xs" id="btnOpenRendersFromJy" title="查看并勾选删除 renders 文件夹中不需要的旧渲染素材">🧹 缓存</button>
+        </div>
+        <label class="jy-cache-toggle" title="开启后：已渲染过且内容/帧率/格式未改动的句子直接复用原文件，避免重复渲染">
+          <input type="checkbox" id="chkChatJyReuseCache" checked>
+          <span>⚡复用已渲</span>
+        </label>
+        <button class="btn-xs btn-credit-warn" id="btnChatJyPushLyrics" title="通过剪映 MCP 云端 AI 自动插入草稿（会消耗剪映积分，按需使用）">💳 MCP直插(耗积分)</button>
+      </div>
+      <!-- Collapsible Compact Per-Line Picker (works seamlessly in both Full Studio & Compact Sidebar!) -->
+      <div class="jy-line-picker" id="chatJyLinePicker" style="display:none">
+        <div class="jy-picker-head">
+          <span id="chatJyPickerInfo">勾选要单独渲染替换的歌词句</span>
+          <div style="display:flex;gap:4px">
+            <button class="btn-xs" id="btnPickerSelDirty">仅选已改</button>
+            <button class="btn-xs" id="btnPickerSelAll">全选</button>
+            <button class="btn-xs" id="btnPickerSelNone">清空</button>
+          </div>
+        </div>
+        <div class="jy-picker-list" id="chatJyPickerList"></div>
+      </div>
+    </div>
+
+    <!-- Antigravity Live Sync Status Strip (shown in antigravity mode) -->
+    <div class="chat-subbar" id="chatAgBar" style="display:none">
+      <div style="font-size:11px;color:#a7f3d0;line-height:1.45">
+        <span id="agSyncStatus">🟢 实时 MCP 通道已就绪：点左侧「⚡ 反重力搭配一套 / 🧠 反重力识别设计」（或单句微调区按钮），或直接在 Antigravity 对话里说即可全方位驱动画布！</span>
+      </div>
+      <div class="ag-pending-box" id="agPendingBox" style="display:none">
+        <div class="ag-pending-text" id="agPendingText">🟣 已发送待响应请求给反重力 MCP…</div>
+        <div style="display:flex;gap:4px;flex-shrink:0">
+          <button class="btn-xs" id="btnAgCopyPrompt">📋 复制口令</button>
+          <button class="btn-xs" id="btnAgClearPending">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multi-turn Chat Messages Feed -->
+    <div class="chat-messages" id="chatMessages"></div>
+
+    <!-- Quick Suggestion Chips -->
+    <div class="chat-chips" id="chatQuickChips"></div>
+
+    <!-- Chat Input Composer -->
+    <div class="chat-composer">
+      <textarea id="chatInput" rows="2" placeholder="直接告诉我想法：让 AI 自己决定合适的视觉速度与排版 / 换字体 / 改单句，或切「Antigravity 对话」联动剪映剪辑…"></textarea>
+      <div class="chat-composer-actions">
+        <span class="chat-hint" id="chatStatusHint">Enter 发送 · Shift+Enter 换行</span>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-sm btn-ghost" id="btnUndoChat" style="display:none">↩️ 撤销上步</button>
+          <button class="btn btn-primary btn-sm" id="btnSendChat">发送 ↗</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Unified Blueprint & Custom AI Component Library Manager Modal -->
+  <div class="modal-backdrop" id="blueprintModal">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <h2>📚 蓝图库 · 组件 · 历史 · 渲染素材</h2>
+        <button class="btn btn-sm btn-ghost" id="btnCloseBlueprints">✕</button>
+      </div>
+      <div class="bp-modal-tabs" id="bpModalTabs">
+        <button class="bp-tab-btn active" data-bptab="blueprints">📚 蓝图库 <span class="bp-tab-count" id="bpTabCount">0</span></button>
+        <button class="bp-tab-btn" data-bptab="library">⭐ 自定义组件库 <span class="bp-tab-count" id="libTabCount">0</span></button>
+        <button class="bp-tab-btn" data-bptab="history">🕒 历史记录 <span class="bp-tab-count" id="histTabCount">0</span></button>
+        <button class="bp-tab-btn" data-bptab="renders">🧹 渲染素材 <span class="bp-tab-count" id="rendersTabCount">--</span></button>
+      </div>
+      <div class="modal-body" style="max-height:70vh;overflow-y:auto">
+        <!-- Tab 1: Blueprints Manager -->
+        <div id="bpPaneBlueprints">
+          <div class="bp-save-card">
+            <div class="bp-save-card-title">💾 将本次排版存入蓝图（完整保存全局风格、字体、运镜、图形与全部逐句排版）</div>
+            <div class="bp-save-row">
+              <input type="text" id="inpSaveBpTitle" placeholder="蓝图名称（如：霓虹夜雨 · 电影叙事版）">
+              <input type="text" id="inpSaveBpNote" placeholder="备注说明（选填）">
+              <button class="btn btn-sm btn-primary" id="btnSaveCurrentBp" style="flex-shrink:0">💾 存入蓝图</button>
+            </div>
+          </div>
+
+          <div class="bp-toolbar">
+            <input type="text" id="inpBpSearch" placeholder="🔍 搜索蓝图名称、风格或备注…" style="flex:1;min-width:140px">
+            <button class="btn btn-sm" id="btnImportBpFile">📂 导入 JSON</button>
+            <button class="btn btn-sm" id="btnTogglePasteBp">📋 粘贴 JSON</button>
+            <button class="btn btn-sm" id="btnRefreshBps" title="重新扫描本地 blueprints 文件夹">↻ 刷新</button>
+          </div>
+          <div class="bp-paste-row" id="bpPasteRow" style="display:none">
+            <input type="text" id="txtPasteBlueprint" placeholder='粘贴 {"schema":"kinetic-lyrics-director-v1",...} 后点击应用'>
+            <button class="btn btn-sm btn-primary" id="btnApplyPastedBp" style="flex-shrink:0">应用</button>
+          </div>
+          <input id="bpFileInput" type="file" accept=".json" style="display:none">
+
+          <div class="bp-cards-list" id="blueprintsList">
+            <div style="font-size:12px;color:var(--text-2);padding:16px;text-align:center">正在扫描 blueprints 目录…</div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Custom Saved AI Components Manager -->
+        <div id="bpPaneLibrary" style="display:none">
+          <div class="lib-toolbar">
+            <div class="lib-cat-pills" id="libCatTabs">
+              <button class="lib-cat-btn active" data-cat="all">全部</button>
+              <button class="lib-cat-btn" data-cat="layouts">📐 排版</button>
+              <button class="lib-cat-btn" data-cat="effects">✨ 特效</button>
+              <button class="lib-cat-btn" data-cat="cameras">📷 运镜</button>
+              <button class="lib-cat-btn" data-cat="fontPacks">🔤 字体组</button>
+              <button class="lib-cat-btn" data-cat="stylePresets">🎛️ 整套预设</button>
+            </div>
+            <button class="btn btn-sm btn-ai" id="btnOpenSaveCurrentPreset" style="flex-shrink:0">＋ 将当前画布存为组件…</button>
+          </div>
+          <div class="lib-cards-list" id="customLibraryList"></div>
+        </div>
+
+        <!-- Tab 3: Dual-Layer History (Session Undo/Redo Timeline + Persistent Cross-Restart History) -->
+        <div id="bpPaneHistory" style="display:none">
+          <div class="hist-section">
+            <div class="hist-sec-head">
+              <div>
+                <div class="hist-sec-title">⚡ 本次编辑操作轨迹 <span class="hist-shortcut">Ctrl+Z 撤销 · Ctrl+Y 重做</span></div>
+                <div class="hist-sec-sub">每次 AI 设计、随机抽配、换字体、调参数或单句微调自动记步，点任意一步即可随时回退或前进对比</div>
+              </div>
+              <div style="display:flex;gap:5px;flex-shrink:0">
+                <button class="btn btn-sm" id="btnHistUndo" title="撤销到上一步 (Ctrl+Z)">↩️ 撤销</button>
+                <button class="btn btn-sm" id="btnHistRedo" title="重做到下一步 (Ctrl+Y)">↪️ 重做</button>
+                <button class="btn btn-sm btn-free-outline" id="btnHistSnapNow" title="把当前画布完整拍一条快照存入永久历史">📸 存一条快照</button>
+              </div>
+            </div>
+            <div class="hist-session-list" id="sessionHistoryList"></div>
+          </div>
+
+          <div class="hist-section" style="margin-top:14px">
+            <div class="hist-sec-head">
+              <div>
+                <div class="hist-sec-title">🗂️ 永久历史项目与导出记录 <span class="hist-shortcut">本地持久化 · 关窗重启不丢失</span></div>
+                <div class="hist-sec-sub">自动记录载入过的歌曲、AI 设计与导出的 0 积分草稿（含完整 .lrc 歌词、字体、运镜与逐句排版）</div>
+              </div>
+              <button class="btn-xs btn-credit-warn" id="btnHistClearAll" title="清空永久历史记录（不影响蓝图库与自定义组件）">🧹 清空历史</button>
+            </div>
+            <div class="bp-toolbar" style="margin-top:8px">
+              <input type="text" id="inpHistSearch" placeholder="🔍 搜索歌名、操作类型或风格…" style="flex:1;min-width:140px">
+            </div>
+            <div class="bp-cards-list" id="persistentHistoryList"></div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Renders Folder & Cache Cleanup Manager -->
+        <div id="bpPaneRenders" style="display:none">
+          <div class="renders-top-bar">
+            <div class="renders-top-info">
+              <div class="renders-top-title">
+                <span>🧹 本地渲染素材管理</span>
+                <span class="renders-size-pill" id="rendersSummaryText">正在扫描 renders 目录…</span>
+              </div>
+              <div class="renders-top-sub" id="rendersDirHint">存放逐句/整曲导出的歌词视频素材（.mp4 / .mov），可直接勾选删除不需要的旧文件释放硬盘空间</div>
+            </div>
+            <div style="display:flex;gap:5px;flex-shrink:0">
+              <button class="btn btn-sm" id="btnOpenRendersDir" title="在系统资源管理器中打开 renders 文件夹">📂 打开目录</button>
+              <button class="btn btn-sm" id="btnRefreshRenders" title="重新扫描 renders 文件夹大小与关联状态">↻ 刷新</button>
+            </div>
+          </div>
+
+          <div class="renders-warn-banner">
+            ⚠️ 标有 <strong style="color:#a7f3d0">🔗 关联草稿</strong> 的素材正被对应剪映草稿引用；如果该草稿已导出成品或不再剪辑可放心勾选删除，否则剪映会提示「媒体丢失」。系统索引 <code>_clip_registry.json</code> 受保护不会被误删。
+          </div>
+
+          <div class="renders-actions-bar">
+            <div class="renders-quick-group">
+              <button class="btn-xs" id="btnRendersSelMov" title="快速勾选全部大体积 .mov 透明素材">🎬 仅选 .mov 大文件</button>
+              <button class="btn-xs" id="btnRendersSelUnlinked" title="仅勾选未关联任何剪映草稿的残留文件">⚪ 仅选未关联旧文件</button>
+              <button class="btn-xs" id="btnRendersSelAll">全选</button>
+              <button class="btn-xs" id="btnRendersSelNone">清空</button>
+            </div>
+            <button class="btn btn-sm btn-danger" id="btnDeleteSelectedRenders" disabled>🗑 删除所选 (0 项 · 0 MB)</button>
+          </div>
+
+          <div class="renders-list-box" id="rendersListBox">
+            <div style="font-size:12px;color:var(--text-2);padding:20px;text-align:center">正在扫描 renders 目录…</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Save AI Design / Current Canvas into Reusable Components & Blueprint Modal -->
+  <div class="modal-backdrop" id="savePresetModal">
+    <div class="modal" style="width:min(540px,94vw)">
+      <div class="modal-head">
+        <h2>💾 存入自定义组件库 / 蓝图</h2>
+        <button class="btn btn-sm btn-ghost" id="btnCloseSavePreset">✕</button>
+      </div>
+      <div class="modal-body" style="gap:9px">
+        <div class="save-preset-source" id="savePresetSourceHint">从本次 AI 设计方案提取以下可复用组件，自由勾选需要存入的维度（存入后自动出现在左侧下拉菜单，且供 AI 下次设计参考）：</div>
+
+        <label class="save-opt-row">
+          <input type="checkbox" id="chkSaveLayout" checked>
+          <div class="save-opt-main">
+            <div class="save-opt-head">
+              <span>📐 新排版组合</span>
+              <input type="text" id="inpSaveLayoutName" placeholder="排版名称">
+            </div>
+            <div class="save-opt-desc" id="descSaveLayout">版式策略 + 原创图形与间距</div>
+          </div>
+        </label>
+
+        <label class="save-opt-row">
+          <input type="checkbox" id="chkSaveEffect" checked>
+          <div class="save-opt-main">
+            <div class="save-opt-head">
+              <span>✨ 新特效与动效</span>
+              <input type="text" id="inpSaveEffectName" placeholder="特效名称">
+            </div>
+            <div class="save-opt-desc" id="descSaveEffect">转场动效 + 节拍卡点 + 原创氛围图形</div>
+          </div>
+        </label>
+
+        <label class="save-opt-row">
+          <input type="checkbox" id="chkSaveCamera" checked>
+          <div class="save-opt-main">
+            <div class="save-opt-head">
+              <span>📷 新运镜方案</span>
+              <input type="text" id="inpSaveCameraName" placeholder="运镜名称">
+            </div>
+            <div class="save-opt-desc" id="descSaveCamera">摄像机模式 + 强度</div>
+          </div>
+        </label>
+
+        <label class="save-opt-row">
+          <input type="checkbox" id="chkSaveFontPack" checked>
+          <div class="save-opt-main">
+            <div class="save-opt-head">
+              <span>🔤 新字体风格组合</span>
+              <input type="text" id="inpSaveFontPackName" placeholder="字体组合名称">
+            </div>
+            <div class="save-opt-desc" id="descSaveFontPack">基础字体包 + 本机 4 角色字体 + 字距配色</div>
+          </div>
+        </label>
+
+        <label class="save-opt-row">
+          <input type="checkbox" id="chkSaveStylePreset">
+          <div class="save-opt-main">
+            <div class="save-opt-head">
+              <span>🎛️ 顶部快捷风格预设</span>
+              <input type="text" id="inpSaveStylePresetName" placeholder="快捷预设标签名">
+            </div>
+            <div class="save-opt-desc" id="descSaveStylePreset">一键出现在左侧「2. 风格与随机」快捷按钮栏</div>
+          </div>
+        </label>
+
+        <label class="save-opt-row save-opt-bp">
+          <input type="checkbox" id="chkSaveBlueprint" checked>
+          <div class="save-opt-main">
+            <div class="save-opt-head">
+              <span>📚 完整排版蓝图</span>
+              <input type="text" id="inpSaveBlueprintName" placeholder="蓝图名称">
+            </div>
+            <div class="save-opt-desc" id="descSaveBlueprint">保存本次整曲全部全局与逐句排版到 blueprints 文件夹</div>
+          </div>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <span style="font-size:11px;color:var(--text-2)">存入后即时生效并永久保存于本地</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-sm" id="btnCancelSavePreset">取消</button>
+          <button class="btn btn-sm btn-primary" id="btnConfirmSavePreset">💾 确认存入所选项</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Whole-Window Drag & Drop Overlay (Works in Full Studio & Floating Companion!) -->
+  <div class="global-drop-overlay" id="globalDropOverlay">
+    <div class="global-drop-box">
+      <div class="global-drop-icon">🎵</div>
+      <div class="global-drop-title">松开即可自动识别</div>
+      <div class="global-drop-sub">支持直接拖入 <strong>音乐 (.mp3/.wav/.m4a/.flac)</strong> · <strong>视频 (.mp4/.mov)</strong> · <strong>歌词 (.lrc/.srt)</strong> · <strong>字体 (.ttf/.otf)</strong></div>
+      <div class="global-drop-hint">拖入音乐将自动提取真实 BPM / 曲风 / Drop 爆点，并自动匹配同步歌词或 AI 听歌打轴！</div>
+    </div>
+  </div>
+
+  <!-- Global Floating Render Progress & Instant Abort Bar (Visible during ANY render!) -->
+  <div class="global-render-bar" id="globalRenderBar" style="display:none">
+    <div class="grb-top">
+      <span class="grb-label" id="globalRenderMsg">⚡ 正在渲染…</span>
+      <strong class="grb-pct" id="globalRenderPct">0%</strong>
+      <button class="btn btn-sm btn-danger grb-stop-btn" id="btnGlobalCancelRender" title="立即终止当前渲染并自动清理未完成的临时文件">⏹ 终止渲染</button>
+    </div>
+    <div class="grb-track"><div class="grb-fill" id="globalRenderFill"></div></div>
+  </div>
+
+  <!-- Floating Quick Word Editing Bar (Appears right above selected word on canvas) -->
+  <div class="word-quick-bar" id="wordQuickBar" style="display:none">
+    <span class="wq-tag" id="wqWordTag" title="当前选中词（所有改动默认不影响时间轴）">「词」</span>
+    <input type="color" id="wqColor" class="wq-color" title="自定义此词颜色">
+    <button type="button" class="wq-btn" id="wqAccent" title="切换重点强调色">✨ 强调</button>
+    <button type="button" class="wq-btn" id="wqOutline" title="切换空心描边字">⬜ 空心</button>
+    <select id="wqBgPill" class="wq-select" title="为此词添加底色块/线框/下划线/荧光条"></select>
+    <select id="wqFx" class="wq-select" title="为此词单独指定动态特效（时间轴锁定）"></select>
+    <button type="button" class="wq-btn" id="wqWord3D" title="开启 / 退出此词 3D 四角拖拽变形（可在画布直接拖 TL/TR/BR/BL）">🧊 3D拖角</button>
+    <button type="button" class="wq-btn wq-accent-btn" id="wqDetail" title="打开此词完整精调面板（字体/旋转/倾斜/发光/描边/阴影/入场/时间轴解锁/3D…）">🎛 精调</button>
+    <button type="button" class="wq-btn" id="wqCopyTpl" title="复制此词样式模板（Ctrl+Alt+C），可粘贴到任意其他词">📋 复制模板</button>
+    <button type="button" class="wq-btn" id="wqPasteTpl" title="粘贴词样式模板到此词（Ctrl+Alt+V）" disabled>📥 粘贴</button>
+    <button type="button" class="wq-btn wq-danger" id="wqResetWord" title="重置此词全部改动">↺</button>
+  </div>
+
+  <!-- Floating Word Detail Popover (Double-click any word or click 精调) -->
+  <div class="word-detail-popover" id="wordDetailPopover" style="display:none">
+    <div class="wp-head">
+      <div class="wp-head-left">
+        <strong id="wpTitle">精调词</strong>
+        <button type="button" class="wp-lock-badge" id="btnToggleWordTimeLock" title="默认锁定此词时间轴（不随样式/拖拽变动）；点击可解锁单独编辑此词入场时间与入场速率">🔒 时间轴锁定</button>
+      </div>
+      <button type="button" class="btn-xs" id="btnCloseWordPopover" title="关闭 (Esc)">✕</button>
+    </div>
+    <div class="wp-body">
+      <label class="wp-field" id="wpDecoTextRow" style="display:none">
+        <span>装饰文字内容（实时修改）</span>
+        <input type="text" id="wpDecoText" placeholder="输入自定义装饰文字…">
+      </label>
+      <div class="wp-timing-box" id="wpTimingBox" style="display:none">
+        <div class="wp-timing-head">
+          <span>⏱ 单词时间轴 <em id="wpWordTimeVal">00:00.00</em></span>
+          <div class="wp-timing-acts">
+            <button type="button" class="btn-xs" id="btnWpSnapTimeNow" title="把此词入场时间对齐到当前播放头位置">⏱取当前</button>
+            <button type="button" class="btn-xs" id="btnWpResetTime" title="还原此词原始 LRC 时间轴">↺还原</button>
+          </div>
+        </div>
+        <div class="wp-grid2">
+          <label class="wp-field"><span>入场偏移 <em id="wpTOffsetVal">0.00s</em></span><input type="range" id="wpTOffset" min="-1.5" max="1.5" step="0.02" value="0"></label>
+          <label class="wp-field"><span>入场时长 <em id="wpEntryDurVal">100%</em></span><input type="range" id="wpEntryDurMul" min="35" max="250" step="5" value="100"></label>
+        </div>
+      </div>
+      <div class="wp-grid2">
+        <label class="wp-field"><span>单独字体</span><select id="wpFont"></select></label>
+        <label class="wp-field"><span>字重</span>
+          <select id="wpWeight">
+            <option value="auto">跟随默认</option>
+            <option value="400">常规 400</option>
+            <option value="600">中粗 600</option>
+            <option value="800">特粗 800</option>
+            <option value="900">极黑 900</option>
+          </select>
+        </label>
+      </div>
+      <div class="wp-grid2">
+        <label class="wp-field"><span>单词动效</span><select id="wpFx"></select></label>
+        <label class="wp-field"><span>单词入场</span><select id="wpEntry"></select></label>
+      </div>
+      <div class="wp-grid2">
+        <label class="wp-field"><span>底色块 / 高亮</span><select id="wpBgPill"></select></label>
+        <div class="wp-color-pair">
+          <label class="wp-field"><span>字色</span><input type="color" id="wpColor"></label>
+          <label class="wp-field"><span>底块色</span><input type="color" id="wpBgPillColor"></label>
+        </div>
+      </div>
+      <div class="wp-grid2">
+        <label class="wp-field"><span>大小 <em id="wpScaleVal">100%</em></span><input type="range" id="wpScale" min="35" max="280" step="2" value="100"></label>
+        <label class="wp-field"><span>旋转 <em id="wpRotateVal">0°</em></span><input type="range" id="wpRotate" min="-180" max="180" step="1" value="0"></label>
+      </div>
+      <div class="wp-grid2">
+        <label class="wp-field"><span>倾斜 <em id="wpSkewVal">0°</em></span><input type="range" id="wpSkew" min="-35" max="35" step="1" value="0"></label>
+        <label class="wp-field"><span>字间距 <em id="wpLsVal">0%</em></span><input type="range" id="wpLs" min="-15" max="40" step="1" value="0"></label>
+      </div>
+      <div class="wp-grid2">
+        <label class="wp-field"><span>不透明度 <em id="wpOpacityVal">100%</em></span><input type="range" id="wpOpacity" min="15" max="100" step="5" value="100"></label>
+        <label class="wp-field"><span>光学模糊 <em id="wpBlurVal">0px</em></span><input type="range" id="wpBlur" min="0" max="16" step="0.5" value="0"></label>
+      </div>
+      <div class="wp-grid2">
+        <label class="wp-field"><span>霓虹发光 <em id="wpGlowVal">100%</em></span><input type="range" id="wpGlow" min="0" max="250" step="10" value="100"></label>
+        <div class="wp-color-pair">
+          <label class="wp-field"><span>发光色</span><input type="color" id="wpGlowColor"></label>
+          <label class="wp-field"><span>描边色</span><input type="color" id="wpStrokeColor"></label>
+        </div>
+      </div>
+      <div class="wp-grid2">
+        <label class="wp-field"><span>描边粗细 <em id="wpStrokeVal">0px</em></span><input type="range" id="wpStroke" min="0" max="10" step="0.5" value="0"></label>
+        <label class="wp-field"><span>阴影深度 <em id="wpShadowVal">100%</em></span><input type="range" id="wpShadow" min="0" max="220" step="10" value="100"></label>
+      </div>
+      <label class="wp-field"><span>叠放层级 (Z-Order)</span>
+        <select id="wpZOrder">
+          <option value="0">默认层级</option>
+          <option value="1">🔝 置于顶层前景</option>
+          <option value="-1">🔻 置于底层背景</option>
+        </select>
+      </label>
+      <details class="wp-3d-section" id="wp3DSection">
+        <summary>🧊 单字 3D 透视与四角拖拽</summary>
+        <div class="wp-3d-presets">
+          <button type="button" class="btn-xs wp-3d-preset" data-wpersp="flat">平铺</button>
+          <button type="button" class="btn-xs wp-3d-preset" data-wpersp="left_wall">左墙</button>
+          <button type="button" class="btn-xs wp-3d-preset" data-wpersp="right_wall">右墙</button>
+          <button type="button" class="btn-xs wp-3d-preset" data-wpersp="floor">地面</button>
+          <button type="button" class="btn-xs wp-3d-preset" data-wpersp="sky">仰视</button>
+          <button type="button" class="btn-xs wp-3d-preset" data-wpersp="hero_tilt">斜冲</button>
+        </div>
+        <div class="wp-grid2">
+          <label class="wp-field"><span>左右透视 <em id="wp3DYawVal">0°</em></span><input type="range" id="wp3DYaw" min="-60" max="60" step="1" value="0"></label>
+          <label class="wp-field"><span>俯仰透视 <em id="wp3DPitchVal">0°</em></span><input type="range" id="wp3DPitch" min="-60" max="60" step="1" value="0"></label>
+        </div>
+        <label class="wp-field"><span>透视景深 <em id="wp3DDepthVal">58%</em></span><input type="range" id="wp3DDepth" min="15" max="95" step="1" value="58"></label>
+        <div class="wp-3d-actions">
+          <button type="button" class="btn btn-sm" id="btnWpToggle3DDrag">🧊 画布拖此词 4 角</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="btnWpReset3D">↺ 重置 3D</button>
+        </div>
+      </details>
+    </div>
+    <div class="wp-foot">
+      <button type="button" class="btn btn-sm" id="btnPopSaveWordTpl">⭐ 存为词模板</button>
+      <button type="button" class="btn btn-sm btn-ghost" id="btnPopHideWord" title="仅隐藏当前元素（Ctrl+Z 或重置可恢复）">👁 隐藏</button>
+      <button type="button" class="btn btn-sm btn-ghost" id="btnPopResetWord">↺ 重置</button>
+    </div>
+  </div>
+
+  <!-- Floating Quick Action Bar for Selected Layout Element (Lines / Meta Labels / Brackets / Cards / Custom Elements) -->
+  <div class="word-quick-bar deco-quick-bar" id="decoQuickBar" style="display:none">
+    <span class="wq-tag deco-tag" id="dqElemTag">📏 竖线</span>
+    <input type="color" id="dqColor" class="wq-color" value="#ff4d6d" title="元素颜色">
+    <button type="button" class="wq-btn" id="dqAccent" title="一键使用当前强调色">强调色</button>
+    <button type="button" class="wq-btn" id="dqZOrder" title="切换元素在歌词上方 / 下方">🔝 置顶</button>
+    <button type="button" class="wq-btn" id="dqDetail" title="展开元素精调浮窗（文字/粗细/宽高/旋转/透明/发光）">🎛 精调</button>
+    <button type="button" class="wq-btn wq-danger" id="dqHide" title="隐藏或删除此排版元素 (Delete)">👁 隐藏</button>
+    <button type="button" class="wq-btn" id="dqReset" title="还原此元素默认位置与样式">↺</button>
+  </div>
+
+  <!-- Floating Layout Element Detail Popover (Double-click any vertical line, meta label, bracket, card, etc.) -->
+  <div class="word-detail-popover deco-detail-popover" id="decoDetailPopover" style="display:none">
+    <div class="wp-head">
+      <div class="wp-head-left">
+        <strong id="dpTitle">编辑排版元素</strong>
+      </div>
+      <button type="button" class="btn-xs" id="btnCloseDecoPopover" title="关闭 (Esc)">✕</button>
+    </div>
+    <div class="wp-body">
+      <div id="dpTextGroup" style="display:none;flex-direction:column;gap:8px">
+        <label class="wp-field">
+          <span>角标 / 文本内容（实时生效）</span>
+          <input type="text" id="dpText" placeholder="例如 35MM · SCENE 02 · 02:20.8">
+        </label>
+        <div class="wp-grid2">
+          <label class="wp-field"><span>字体</span><select id="dpFont"></select></label>
+          <label class="wp-field"><span>字号 <em id="dpFsVal">14px</em></span><input type="range" id="dpFs" min="8" max="72" step="1" value="14"></label>
+        </div>
+      </div>
+      <div class="wp-grid2">
+        <label class="wp-field"><span>颜色</span><input type="color" id="dpColor" style="width:100%;height:26px;padding:1px 2px"></label>
+        <label class="wp-field"><span>不透明度 <em id="dpOpacityVal">90%</em></span><input type="range" id="dpOpacity" min="5" max="100" step="5" value="90"></label>
+      </div>
+      <div class="wp-grid2">
+        <label class="wp-field"><span>水平缩放 / 宽度 <em id="dpScaleXVal">100%</em></span><input type="range" id="dpScaleX" min="15" max="400" step="5" value="100"></label>
+        <label class="wp-field"><span>垂直缩放 / 长度 <em id="dpScaleYVal">100%</em></span><input type="range" id="dpScaleY" min="15" max="400" step="5" value="100"></label>
+      </div>
+      <div class="wp-grid2" id="dpThicknessRow">
+        <label class="wp-field"><span>线条粗细 <em id="dpThicknessVal">默认</em></span><input type="range" id="dpThickness" min="0" max="24" step="0.5" value="0"></label>
+        <label class="wp-field"><span>旋转角度 <em id="dpRotateVal">0°</em></span><input type="range" id="dpRotate" min="-180" max="180" step="1" value="0"></label>
+      </div>
+      <div class="wp-grid2">
+        <label class="wp-field"><span>霓虹发光 <em id="dpGlowVal">0%</em></span><input type="range" id="dpGlow" min="0" max="220" step="10" value="0"></label>
+        <label class="wp-field"><span>叠放层级</span>
+          <select id="dpZOrder">
+            <option value="0">位于歌词下方（默认）</option>
+            <option value="1">🔝 位于歌词上方</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="wp-foot">
+      <button type="button" class="btn btn-sm btn-danger" id="btnDpHide">👁 隐藏 / 删除</button>
+      <button type="button" class="btn btn-sm btn-ghost" id="btnDpReset">↺ 重置此元素</button>
+    </div>
+  </div>
+
+  <!-- Jianying / NLE Live Preview Region Crop Modal -->
+  <div class="modal-backdrop" id="captureCropModal" style="display:none">
+    <div class="modal capture-crop-modal">
+      <div class="modal-head">
+        <h3>✂ 框选剪映预览画面区（仅用于排版参考）</h3>
+        <button type="button" class="btn btn-sm btn-ghost" id="btnCloseCaptureCrop">✕</button>
+      </div>
+      <div class="crop-toolbar">
+        <label class="crop-win-field">
+          <span>捕获窗口</span>
+          <select id="selCaptureWindow">
+            <option value="auto">✨ 自动识别剪映专业版 (JianyingPro)</option>
+          </select>
+        </label>
+        <div class="crop-tool-btns">
+          <button type="button" class="btn-xs lcb-btn-snap" id="btnModalAutoDetect" title="自动识别剪映播放器视口控件与视频边界">🎯 自动定位播放器</button>
+          <button type="button" class="btn-xs" id="btnRefreshCropShot" title="重新抓取目标窗口完整画面">↻ 刷新画面</button>
+          <button type="button" class="btn-xs" id="btnAutoTrimCrop" title="自动裁掉框选区域边缘的剪映深灰/纯黑播放器边框">🤖 自动去黑边</button>
+          <button type="button" class="btn-xs" id="btnResetDefaultCrop" title="恢复剪映专业版默认中上方播放器区域">↺ 剪映默认区</button>
+        </div>
+      </div>
+      <div class="crop-stage-wrap" id="cropStageWrap">
+        <canvas id="captureCropCanvas" width="960" height="540"></canvas>
+        <div class="crop-empty-msg" id="cropEmptyMsg" style="display:none"></div>
+      </div>
+      <div class="modal-foot">
+        <span class="crop-meta" id="cropRectMeta">拖动青色选框精准覆盖剪映视频预览区（按窗口比例保存，缩放移动窗口自动跟随）</span>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn btn-sm" id="btnCancelCaptureCrop">取消</button>
+          <button type="button" class="btn btn-sm btn-primary" id="btnConfirmCaptureCrop">✅ 确认区域并抓拍</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-App Quick Operation Guide & Shortcuts Cheat-Sheet Modal (F1 / ?) -->
+  <div class="modal-backdrop" id="helpModal" style="display:none">
+    <div class="modal help-modal">
+      <div class="modal-head">
+        <h3>❓ 操作指南与快捷键速查</h3>
+        <button type="button" class="btn btn-sm btn-ghost" id="btnCloseHelp">✕</button>
+      </div>
+      <div class="help-body">
+        <div class="help-col">
+          <h4>🎬 快速上手流程</h4>
+          <ol class="help-steps">
+            <li><strong>导入素材</strong>：把本地音乐（<code>.mp3/.flac/.wav</code>）与 <code>.lrc</code> 歌词直接拖入窗口，自动锁定你的原轴、识别 BPM 并提取专辑封面主色。</li>
+            <li><strong>对照剪映画面</strong>：预览栏点 <code>📡 剪映</code>，可按需切换 <code>📂 草稿同步</code>（直读草稿/绑定原片 60fps 同步）或 <code>📡 窗口捕获</code>（单次抓拍 / 持续捕获 / 自动定位播放器），导出自动隐藏底图。</li>
+            <li><strong>幕布直编全部元素</strong>：左键可点选<strong>任意歌词词、竖线/横线、装饰框、引号或 35MM 场景角标</strong>，直接拖拽（磁吸对齐）、拖四角/四边伸缩长度与粗细、拖顶柄旋转；双击词或元素打开精调窗（改字/改色/改粗细/3D 拖角/解锁时间轴）。左侧「<code>🏷️ 显示场景/时间码角标</code>」默认关闭，按需开启。</li>
+            <li><strong>右键与模板复用</strong>：右键单词复制/粘贴词模板（继承特效与 3D，不改时间轴）或套用 6 套内置词模板；右键歌词句或点 <code>⬆/⬇</code> 沿用/传递整句样式。</li>
+            <li><strong>0 积分导出剪映</strong>：点右上角 <code>🚀 导出草稿</code> 或 <code>📦 导出素材</code>；后续改了某几句直接 <code>🔒 0积分无损换源</code>，100% 保留你在剪映里的轨道位置与蒙版。</li>
+          </ol>
+          <h4>🖱️ 鼠标交互速查</h4>
+          <ul class="help-list">
+            <li><span>画布左键点词/元素 · 拖拽</span><em>选中并移动（带磁吸，按住 Alt 取消吸附）</em></li>
+            <li><span>Shift + 左键拖拽框选</span><em>同时框选词与排版元素，一起移动、缩放、旋转和编辑</em></li>
+            <li><span>Shift / Ctrl + 点选词或元素</span><em>同句逐个加选/减选词与排版装饰元素</em></li>
+            <li><span>双击画布上的词 / 元素</span><em>打开精调浮窗（改字/改色/粗细/3D/解锁时间）</em></li>
+            <li><span>右键词 / 框选组 / 空白幕布</span><em>分别弹出专属原生右键菜单（含批量对齐/配色）</em></li>
+            <li><span>双击滑块右侧数字</span><em>键盘直接输入精确数值（Enter 确认）</em></li>
+            <li><span>Ctrl + 鼠标滚轮</span><em>缩放预览画布窗口显示大小</em></li>
+          </ul>
+        </div>
+        <div class="help-col">
+          <h4>⌨️ 键盘快捷键清单</h4>
+          <table class="help-kbd-table">
+            <tbody>
+              <tr><td><kbd>Space</kbd></td><td>播放 / 暂停预览</td></tr>
+              <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>未选词：快退/快进 1s（<kbd>Shift</kbd> 调 5s）<br>已选词：微调词位置 3px（<kbd>Shift</kbd> 调 14px）</td></tr>
+              <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>未选词：切换上一句 / 下一句并预览<br>已选词：上下微调词位置 3px（<kbd>Shift</kbd> 14px）</td></tr>
+              <tr><td><kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd></td><td>撤销 / 重做（含全部单字与 3D 改动）</td></tr>
+              <tr><td><kbd>Ctrl+Alt+C</kbd> / <kbd>V</kbd></td><td>复制 / 粘贴<strong>单词样式模板</strong>（不改时间轴）</td></tr>
+              <tr><td><kbd>Ctrl+Shift+C</kbd> / <kbd>V</kbd></td><td>复制 / 粘贴<strong>整句样式</strong>到当前句</td></tr>
+              <tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>隐藏 / 显示左侧栏 / 右侧栏</td></tr>
+              <tr><td><kbd>Tab</kbd></td><td>一键切换纯净大画布（收起/还原双侧栏）</td></tr>
+              <tr><td><kbd>G</kbd></td><td>切换安全区辅助线</td></tr>
+              <tr><td><kbd>S</kbd></td><td>剪映窗口捕获模式下：立刻抓拍当前一帧</td></tr>
+              <tr><td><kbd>F1</kbd> / <kbd>?</kbd></td><td>打开 / 关闭本操作说明与快捷键清单</td></tr>
+              <tr><td><kbd>F5</kbd> / <kbd>F11</kbd></td><td>热重载最新 <code>web/</code> 排版代码 / 窗口全屏</td></tr>
+              <tr><td><kbd>Esc</kbd></td><td>逐层退出：右键菜单 → 3D拖角 → 精调窗 → 选词 → 弹窗 → 大画布</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span style="font-size:11px;color:var(--text-2)">完整文档已同步保存至项目根目录 <code>操作说明与快捷键清单.md</code></span>
+        <button type="button" class="btn btn-sm btn-primary" id="btnCloseHelpOk">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Native-Style Right-Click Context Menu -->
+  <div class="studio-ctx-menu" id="studioCtxMenu" style="display:none"></div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Core Scripts (zero external dependencies) -->
+  <script src="js/lrc-parser.js"></script>
+  <script src="js/layout-engine.js"></script>
+  <script src="js/audio-analyzer.js"></script>
+  <script src="js/ai-director.js"></script>
+  <script src="js/canvas-renderer.js"></script>
+  <script src="js/gpu-encoder.js"></script>
+  <script src="js/mov-muxer.js"></script>
+  <script src="js/jianying-draft.js"></script>
+  <script src="js/nle-adapters.js"></script>
+  <script src="js/draft-preview.js"></script>
+  <script src="js/canvas-editor.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
