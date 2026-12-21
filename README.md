@@ -8,6 +8,7 @@
 ![Jianying](https://img.shields.io/badge/Jianying%20Pro-12.0.0%200%E7%A7%AF%E5%88%86%E7%9B%B4%E8%BF%9E-111827?style=flat-square)
 ![MCP](https://img.shields.io/badge/AI%20Director-MCP%20%2B%20Gemini-10B981?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-F59E0B?style=flat-square)
+[![LINUX DO](https://img.shields.io/badge/Community-LINUX%20DO-1E293B?style=flat-square)](https://linux.do)
 
 ---
 
@@ -205,7 +206,9 @@ yinsangc-lyrics-studio/
 
 ## 开源协议与致谢
 
-本项目基于 **[MIT License](./LICENSE)** 开源。
+本项目基于 **[MIT License](./LICENSE)** 完整开源，无闭源组件。
+
+- **社区认可与交流**：本项目已分享并认可 **[LINUX DO 社区](https://linux.do)**，欢迎佬友们提 Issue / PR 一起交流折腾！
 
 可选离线 AI 逐词精对模块依赖以下优秀开源项目（用户自行下载模型并遵循其各自许可协议）：
 - [FunAudioLLM/SenseVoice](https://github.com/FunAudioLLM/SenseVoice) & [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) — 多语种语音识别与 ONNX 量化模型
